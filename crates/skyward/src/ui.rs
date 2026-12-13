@@ -1847,7 +1847,6 @@ impl<'a> Pages<'a> {
                 let asked = self.app.reset_cut_off(keep, systems);
                 self.carry_out(asked, monotonic_ms())?;
             }
-            Work::Exit | Work::Fastboot | Work::PromptWipeData | Work::Unsupported(_) => {}
         }
         // A switch asked for finishes one cut off before itself; fastboot leaves
         // /metadata to fastbootd until the recovery's pages come up.
@@ -2526,7 +2525,7 @@ impl Pages<'_> {
     fn eraser_told(&mut self, now: u64) -> Result<()> {
         let told = self.eraser.as_ref().map(Eraser::events).unwrap_or_default();
         let mut erased = false;
-        let mut leaves = false;
+        let leaves = false;
         for ev in told {
             match ev {
                 // Rescue's page says only that erasing is under way.
