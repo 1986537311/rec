@@ -616,13 +616,6 @@ pub enum Action {
     WallpaperClear,
     /// Read the wallpaper folder again.
     WallpaperReload,
-    /// Read the installed applications from the phone's package records,
-    /// telling them with [`App::set_applications`].
-    ReadApplications,
-    /// Remove the installation files at this path of the application named,
-    /// telling how it went with [`App::report`] and reading the applications
-    /// again.
-    RemoveApplication(String, String),
     /// Copy the entries ticked in the file manager to a USB drive, after
     /// confirming it.
     AskUsbBackup,
@@ -792,6 +785,13 @@ pub enum Effect {
     /// background with none; how it went comes back with
     /// [`App::wallpaper_applied`].
     SetWallpaper(Option<String>),
+    /// Read the installed applications from the phone's package records,
+    /// telling them with [`App::set_applications`].
+    ReadApplications,
+    /// Remove the installation files at this path of the application named,
+    /// telling how it went with [`App::report`] and reading the applications
+    /// again.
+    RemoveApplication(String, String),
     /// List the folder at this path from the top of a place, to choose a
     /// file to install in, telling what it holds with [`App::set_place`].
     ReadPlace(Place, String),
