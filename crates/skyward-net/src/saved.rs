@@ -292,8 +292,8 @@ mod tests {
         assert_eq!(
             json,
             serde_json::json!({ "networks": [
-                { "ssid": "536b7977617264", "security": "psk", "password": "secret12", "hidden": true },
-                { "ssid": "4f70656e", "security": "open", "hidden": false },
+                { "ssid": "536b7977617264", "security": "psk", "password": "secret12", "hidden": true, "auto_connect": true },
+                { "ssid": "4f70656e", "security": "open", "hidden": false, "auto_connect": true },
             ] })
         );
     }
