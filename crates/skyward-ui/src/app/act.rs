@@ -1587,10 +1587,10 @@ impl App {
             }
             Confirm::RemoveApplication => {
                 if self.screen() == Screen::ApplicationDetail && self.state.asking_remove_application {
-                    if let Some(row) = self.state.applications.as_ref().ok().and_then(|rows| rows.get(self.state.selected_application)) {
-                        if row.category == skyward_app_records::Category::User {
-                            fx.push(Effect::RemoveApplication(row.name.clone(), row.code_path.clone()));
-                        }
+                    if let Some(row) = self.state.applications.as_ref().ok().and_then(|rows| rows.get(self.state.selected_application))
+                        && row.category == skyward_app_records::Category::User
+                    {
+                        fx.push(Effect::RemoveApplication(row.name.clone(), row.code_path.clone()));
                     }
                     self.state.asking_remove_application = false;
                     self.refresh();
