@@ -81,7 +81,7 @@ server = "https://update.miui.com/updates/miotaV3.php"
 [stock]
 version = "OS4.0.10.0.XBLCNXM"
 package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.10.0.XBLCNXM/pandora-ota_full-OS4.0.10.0.XBLCNXM-user-17.0-2d898abc2b.zip"
-recovery = "0000000000000000000000000000000000000000000000000000000000000000"
+recovery = "ac93e4ffa3f06b97e72e78aa6c6dba039854e5ca6769f2bbd51007d3ef8b7ef6"
 
 # qcom-hv-haptics (qcom,hv-haptics in its dtbo), with the click made from
 # samples at the motor's resonant frequency as on the 17 Ultra. The

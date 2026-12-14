@@ -105,7 +105,7 @@ server = "https://update.miui.com/updates/miotaV3.php"
 [stock]
 version = "OS4.0.9.0.XPACNXM"
 package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.9.0.XPACNXM/nezha-ota_full-OS4.0.9.0.XPACNXM-user-17.0-6216fd8644.zip"
-recovery = "0000000000000000000000000000000000000000000000000000000000000000"
+recovery = "6a9a7c01c9d159e446d8e5f720aed822bc62c046c032a09a1ff7d3c6b93c0226"
 
 # qcom-hv-haptics. The waveforms the driver keeps play nothing in a
 # recovery, though the driver loads and plays them without complaint, and
