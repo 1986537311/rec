@@ -550,12 +550,6 @@ impl App {
         self.refresh();
     }
 
-kind, FileKind::File) && crate::wallpaper::image_name(&e.name))
-                .collect()
-        });
-        self.show_folder(Screen::Wallpaper, crate::wallpaper::SOURCE.to_string(), files, listed);
-    }
-
     /// The runtime listed a folder of `place` at `listed`, its path from
     /// the place's top, or could not: it becomes the folder shown to choose
     /// a file to install in, with what it holds that may be installed.
