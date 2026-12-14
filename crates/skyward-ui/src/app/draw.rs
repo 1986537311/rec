@@ -861,6 +861,7 @@ mod tests {
             Screen::Backup,
             Screen::Restore,
             Screen::Advanced,
+            Screen::Tools,
             Screen::Files,
             Screen::Terminal,
             Screen::Language,

@@ -34,6 +34,9 @@ impl App {
         }
         match action {
             Action::Open(s) => {
+                if s == Screen::Tools {
+                    self.state.tool_now = now;
+                }
                 if s == Screen::Avb {
                     self.state.avb = None;
                     self.state.avb_notice = None;
@@ -1039,6 +1042,11 @@ impl App {
             }
             Action::SetAutoRoot(root) => {
                 self.state.auto_root = if self.state.auto_root == root { AutoRoot::None } else { root };
+                self.refresh();
+            }
+            Action::Tool(tool) => {
+                self.state.tool_now = now;
+                self.state.act_tool(tool, now);
                 self.refresh();
             }
             Action::Unavailable(text) => self.say(text, now),

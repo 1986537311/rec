@@ -2,7 +2,7 @@ use crate::app::{
     Action, AutoRoot, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, KernelSuEnd, Keys, LeftOut, LeftOutWhy, Log,
     Menu, Missing, Part, Pick, PkgListing, Place, Region, Rows,
-    Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wipe,
+    Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, Tool, UsbDrive, UsbLink, Wipe, clock,
     ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, SORT_KEYS, TARGETS, TIME_ZONES, UTC, WIPES, installs, listed, slider_place, starting,
 };
 use crate::canvas::Canvas;
@@ -88,6 +88,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::BackupName => backup_name(cx),
         Screen::BackupJob => backup_job(cx),
         Screen::Advanced => advanced(cx),
+        Screen::Tools => tools(cx),
         Screen::Root => root(cx),
         Screen::KernelSu => kernel_su(cx),
         Screen::KernelSuKmi => kernel_su_kmi(cx),
@@ -325,7 +326,7 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
         out.extend(hits(&first.rows, &opens));
         y = first.bottom + t.m.card_gap;
     }
-    let tool_screens = [Screen::Install, Screen::Backup, Screen::Restore, Screen::Mount, Screen::Decrypt];
+    let tool_screens = [Screen::Install, Screen::Backup, Screen::Restore, Screen::Mount, Screen::Decrypt, Screen::Tools];
     let tools_active = active.and_then(|a| tool_screens.iter().position(|&s| s == a));
     let tools = widgets::list_active(&mut c, t, f, y, &[
         Row::new(l.pick(texts::page::INSTALL)).icon(GREEN, Icon::Install),
@@ -333,6 +334,7 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
         Row::new(l.pick(texts::page::RESTORE)).icon(PURPLE, Icon::Restore),
         Row::new(l.pick(texts::page::MOUNT)).icon(SLATE, Icon::Mount),
         Row::new(l.pick(texts::page::DECRYPT)).icon(BLUE, Icon::Lock).trail(Trail::Value(fmt::data(l, &cx.state.data))),
+        Row::new(l.pick(texts::page::TOOLS)).icon(ORANGE, Icon::Clock),
     ], tools_active);
     out.extend(hits(&tools.rows, &tool_screens.map(Action::Open)));
     y = tools.bottom + t.m.card_gap;
@@ -2523,6 +2525,82 @@ pub fn advanced(cx: &Ctx) -> Frame {
     let tools = widgets::list(&mut c, t, f, top, &rows);
     let out = hits(&tools.rows, &opens);
     Frame::new(t, fit(c, t, tools.bottom), out, l.pick(texts::page::ADVANCED), top)
+}
+
+/// The offline tools: a stopwatch and a countdown. Both keep time in the
+/// recovery's monotonic clock while other pages show; the page shows their
+/// readings and the controls that start, stop and set them.
+pub fn tools(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let now = s.tool_now;
+
+    let watch = clock(s.stopwatch.elapsed(now));
+    let watch_state = l.pick(if s.stopwatch.running() { texts::tools::RUNNING } else { texts::tools::PAUSED });
+    let watch_row = Row::new(&watch).trail(Trail::Value(watch_state));
+    let y = widgets::section_first(&mut c, t, f, top, l.pick(texts::tools::STOPWATCH));
+    let watch_list = widgets::list(&mut c, t, f, y, &[watch_row]);
+    let watch_label = l.pick(if s.stopwatch.running() { texts::tools::PAUSE } else { texts::tools::START });
+    let watch_controls = widgets::list(
+        &mut c,
+        t,
+        f,
+        watch_list.bottom,
+        &[
+            Row::new(watch_label).trail(Trail::None),
+            Row::new(l.pick(texts::tools::RESET)).trail(Trail::None),
+        ],
+    );
+    out.extend(hits(
+        &watch_controls.rows,
+        &[Action::Tool(Tool::StopwatchToggle), Action::Tool(Tool::StopwatchReset)],
+    ));
+
+    let count = clock(s.countdown.remaining(now));
+    let count_state = l.pick(if s.countdown.finished() {
+        texts::tools::FINISHED
+    } else if s.countdown.running() {
+        texts::tools::RUNNING
+    } else {
+        texts::tools::PAUSED
+    });
+    let count_row = Row::new(&count).trail(Trail::Value(count_state));
+    let y = widgets::section(&mut c, t, f, watch_controls.bottom + t.m.card_gap, l.pick(texts::tools::COUNTDOWN));
+    let count_list = widgets::list(&mut c, t, f, y, &[count_row]);
+    let toggle = if s.countdown.running() {
+        texts::tools::PAUSE
+    } else if s.countdown.finished() {
+        texts::tools::RESTART
+    } else if s.countdown.remaining(now) < s.countdown.preset() {
+        texts::tools::RESUME
+    } else {
+        texts::tools::START
+    };
+    let count_controls = widgets::list(
+        &mut c,
+        t,
+        f,
+        count_list.bottom,
+        &[
+            Row::new(l.pick(toggle)).trail(Trail::None),
+            Row::new(l.pick(texts::tools::RESET)).trail(Trail::None),
+            Row::new(l.pick(texts::tools::SHORTER)).trail(Trail::None),
+            Row::new(l.pick(texts::tools::LONGER)).trail(Trail::None),
+        ],
+    );
+    out.extend(hits(
+        &count_controls.rows,
+        &[
+            Action::Tool(Tool::CountdownToggle),
+            Action::Tool(Tool::CountdownReset),
+            Action::Tool(Tool::CountdownShorter),
+            Action::Tool(Tool::CountdownLonger),
+        ],
+    ));
+    let bottom = widgets::footnote(&mut c, t, f, count_controls.bottom, l.pick(texts::tools::NOTE));
+    Frame::new(t, fit(c, t, bottom), out, l.pick(texts::page::TOOLS), top)
 }
 
 /// The vbmeta flags of the slot: dm-verity, the bootloader's verification,

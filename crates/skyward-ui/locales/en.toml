@@ -703,6 +703,7 @@ mount = "Mount"
 wipe = "Wipe data"
 relabel = "Fix SELinux contexts"
 filesystems = "Filesystems"
+tools = "Offline tools"
 
 [home]
 # Under the word that the second system did not start.
@@ -1136,6 +1137,7 @@ skyward_update = "update upgrade release github"
 specs = "specs"
 license = "license agpl"
 fonts = "font misans kirkmono"
+tools = "tools offline tool stopwatch timer countdown"
 
 # The backup page: what to take, where it goes, and how.
 [backup]
@@ -1911,3 +1913,18 @@ keep = "Keep it"
 uninstall_note = "Uninstalling takes effect at the next start, and can be undone until then."
 install_zip = "Install as module"
 install_done = "Installed; it loads at the next start."
+
+[tools]
+stopwatch = "Stopwatch"
+countdown = "Countdown"
+start = "Start"
+pause = "Pause"
+resume = "Resume"
+restart = "Start again"
+reset = "Reset"
+shorter = "One minute less"
+longer = "One minute more"
+running = "Running"
+paused = "Paused"
+finished = "Time is up"
+note = "The stopwatch and countdown keep time while other pages show."
