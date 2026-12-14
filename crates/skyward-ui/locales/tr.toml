@@ -616,6 +616,7 @@ mount = "Bağla"
 wipe = "Verileri temizle"
 relabel = "SELinux bağlamlarını düzelt"
 filesystems = "Dosya sistemleri"
+usb_backup = "USB’ye yedekle"
 wallpaper = "Duvar kağıdı"
 tools = "Çevrimdışı araçlar"
 
@@ -1695,3 +1696,13 @@ need_decrypt = "Dahili depolama açık değil; önce veriyi şifresini çözün.
 restore = "Varsayılan duvar kağıdını geri yükle"
 reload = "Klasörü yeniden oku"
 failed = "Duvar kağıdı uygulanamadı: {why}"
+
+[personal_backup]
+button = "USB yedeği"
+confirm = "Yedekle"
+note = "Seçilen dosyaları USB sürücüsünün Skyward/FileBackup klasörüne kopyalar. Orijinaller yerinde kalır; kopyalama sırasında sürücü yazılabilir, sonra yeniden salt okunur olur."
+done = "USB’ye yedeklendi"
+backing_up = "USB’ye yedekleniyor"
+backup_incomplete = "Yedekleme tamamlanmadı"
+backup_stopped = "Durdu. Yedeğin bir kısmı sürücüde olabilir."
+backup_failed = "Yedeklenemedi: {why}"

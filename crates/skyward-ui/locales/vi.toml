@@ -616,6 +616,7 @@ mount = "Gắn kết"
 wipe = "Xóa dữ liệu"
 relabel = "Sửa ngữ cảnh SELinux"
 filesystems = "Hệ thống tệp"
+usb_backup = "Sao lưu ra USB"
 wallpaper = "Hình nền"
 tools = "Công cụ ngoại tuyến"
 
@@ -1695,3 +1696,13 @@ need_decrypt = "Bộ nhớ trong chưa mở; hãy giải mã dữ liệu trướ
 restore = "Khôi phục hình nền mặc định"
 reload = "Đọc lại thư mục"
 failed = "Hình nền chưa được áp dụng: {why}"
+
+[personal_backup]
+button = "Sao lưu USB"
+confirm = "Sao lưu"
+note = "Sao chép các tệp đã chọn vào thư mục Skyward/FileBackup trên ổ USB. Tệp gốc vẫn ở nguyên chỗ; ổ được ghi trong lúc sao chép và chỉ đọc trở lại sau khi xong."
+done = "Đã sao lưu ra USB"
+backing_up = "Đang sao lưu ra USB"
+backup_incomplete = "Sao lưu chưa hoàn tất"
+backup_stopped = "Đã dừng. Một phần bản sao lưu có thể đã ở trên ổ."
+backup_failed = "Không sao lưu được: {why}"

@@ -621,6 +621,7 @@ mount = "Montar"
 wipe = "Borrar datos"
 relabel = "Corregir contextos SELinux"
 filesystems = "Sistemas de archivos"
+usb_backup = "Copia de seguridad en USB"
 wallpaper = "Fondo de pantalla"
 tools = "Herramientas sin conexión"
 
@@ -1709,3 +1710,13 @@ need_decrypt = "El almacenamiento interno está cerrado; descifra los datos prim
 restore = "Restaurar el fondo predeterminado"
 reload = "Volver a leer la carpeta"
 failed = "No se aplicó el fondo de pantalla: {why}"
+
+[personal_backup]
+button = "Copia USB"
+confirm = "Copiar"
+note = "Copia los archivos seleccionados en la carpeta Skyward/FileBackup de la unidad USB. Los originales se quedan donde están; la unidad se puede escribir durante la copia y vuelve a ser de solo lectura al terminar."
+done = "Copiado al USB"
+backing_up = "Copiando al USB"
+backup_incomplete = "Copia incompleta"
+backup_stopped = "Detenido. Parte de la copia puede estar en la unidad."
+backup_failed = "No se pudo copiar: {why}"

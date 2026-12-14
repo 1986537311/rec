@@ -621,6 +621,7 @@ mount = "Montar"
 wipe = "Limpar dados"
 relabel = "Corrigir contextos SELinux"
 filesystems = "Sistemas de arquivos"
+usb_backup = "Backup para USB"
 wallpaper = "Papel de parede"
 tools = "Ferramentas offline"
 
@@ -1709,3 +1710,13 @@ need_decrypt = "O armazenamento interno não está aberto; descriptografe os dad
 restore = "Restaurar papel de parede padrão"
 reload = "Ler a pasta novamente"
 failed = "O papel de parede não foi aplicado: {why}"
+
+[personal_backup]
+button = "Backup USB"
+confirm = "Fazer backup"
+note = "Copia os arquivos selecionados para a pasta Skyward/FileBackup da unidade USB. Os originais ficam onde estão; a unidade fica gravável durante a cópia e somente leitura depois."
+done = "Copiado para o USB"
+backing_up = "Copiando para o USB"
+backup_incomplete = "Backup incompleto"
+backup_stopped = "Parado. Parte do backup pode estar na unidade."
+backup_failed = "Não foi possível copiar: {why}"

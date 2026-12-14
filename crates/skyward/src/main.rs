@@ -28,6 +28,8 @@ mod modules;
 #[cfg(target_os = "android")]
 mod packages;
 #[cfg(target_os = "android")]
+mod personal_backup;
+#[cfg(target_os = "android")]
 mod partwork;
 #[cfg(target_os = "android")]
 mod pty;

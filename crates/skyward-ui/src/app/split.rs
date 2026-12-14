@@ -49,7 +49,8 @@ pub(super) fn sidebar_section(screen: Screen, of_restore: bool) -> Option<Screen
         | Screen::Modules
         | Screen::ModuleInfo
         | Screen::Packages
-        | Screen::PackageFolder => Some(Screen::Advanced),
+        | Screen::PackageFolder
+        | Screen::UsbBackup => Some(Screen::Advanced),
         Screen::Settings
         | Screen::ScreenOff
         | Screen::Language

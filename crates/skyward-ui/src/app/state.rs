@@ -239,6 +239,9 @@ pub struct State {
     pub held: Vec<Action>,
     /// The folder the file manager shows.
     pub files: Folder,
+    /// The entries ticked on the file manager, taken for a backup to USB
+    /// once the confirmation page opens.
+    pub usb_backup: Option<Vec<String>>,
     /// The folder of internal storage a file to install is chosen in, its
     /// path from the top of the storage.
     pub storage: Folder,
@@ -465,6 +468,7 @@ impl Default for State {
             layer: Layer::Letters,
             held: Vec::new(),
             files: Folder::new("/"),
+            usb_backup: None,
             storage: Folder::new(""),
             usb_drive: None,
             drive: Folder::new(""),

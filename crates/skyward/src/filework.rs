@@ -20,6 +20,9 @@ pub enum Task {
     /// Give the data partition's files the labels the rules in `rules`
     /// give them.
     Relabel { rules: Vec<PathBuf> },
+    /// Copy selected shared files beside a USB drive's own files, making
+    /// the drive writable for the copy and read-only afterwards.
+    PersonalBackup { root: PathBuf, sources: Vec<PathBuf>, mount: PathBuf },
 }
 
 #[derive(Clone)]
@@ -65,6 +68,7 @@ impl Worker {
                 }
                 Task::Delete { paths } => skyward_files::delete(&paths, &stop, &mut progress),
                 Task::Relabel { rules } => relabel::run(&rules, &stop, &mut |r| report(Event::Relabeling(r))),
+                Task::PersonalBackup { root, sources, mount } => crate::personal_backup::execute(&root, &sources, &mount, &stop, &mut progress),
             };
             // Work that stops or fails shows how far it came in the end.
             if let Some(event) = last {

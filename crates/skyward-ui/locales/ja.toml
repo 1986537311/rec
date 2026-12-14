@@ -611,6 +611,7 @@ mount = "マウント"
 wipe = "データを消去"
 relabel = "SELinux コンテキストを修復"
 filesystems = "ファイルシステム"
+usb_backup = "USB にバックアップ"
 wallpaper = "壁紙"
 tools = "オフラインツール"
 
@@ -1681,3 +1682,13 @@ need_decrypt = "内部ストレージが開いていません。先にデータ�
 restore = "既定の壁紙に戻す"
 reload = "フォルダーを読み直す"
 failed = "壁紙を適用できませんでした：{why}"
+
+[personal_backup]
+button = "USB バックアップ"
+confirm = "バックアップ"
+note = "選択したファイルを USB ドライブの Skyward/FileBackup フォルダーにコピーします。元のファイルはそのまま残り、コピー中だけ書き込み可能になって、終わると読み取り専用に戻ります。"
+done = "USB にバックアップしました"
+backing_up = "USB にバックアップ中"
+backup_incomplete = "バックアップ未完了"
+backup_stopped = "停止しました。バックアップの一部がドライブに残っている場合があります。"
+backup_failed = "バックアップできませんでした：{why}"

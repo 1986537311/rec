@@ -611,6 +611,7 @@ mount = "Mount"
 wipe = "Hapus data"
 relabel = "Perbaiki konteks SELinux"
 filesystems = "Sistem file"
+usb_backup = "Cadangkan ke USB"
 wallpaper = "Wallpaper"
 tools = "Alat offline"
 
@@ -1681,3 +1682,13 @@ need_decrypt = "Penyimpanan internal belum dibuka; dekripsi data terlebih dahulu
 restore = "Pulihkan wallpaper bawaan"
 reload = "Baca folder lagi"
 failed = "Wallpaper tidak diterapkan: {why}"
+
+[personal_backup]
+button = "Cadangan USB"
+confirm = "Cadangkan"
+note = "Salin file terpilih ke folder Skyward/FileBackup di drive USB. File asli tetap di tempatnya; drive dapat ditulis saat menyalin dan kembali hanya-baca setelahnya."
+done = "Dicadangkan ke USB"
+backing_up = "Mencadangkan ke USB"
+backup_incomplete = "Pencadangan belum selesai"
+backup_stopped = "Dihentikan. Sebagian cadangan mungkin ada di drive."
+backup_failed = "Tidak dapat mencadangkan: {why}"

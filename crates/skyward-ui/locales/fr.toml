@@ -621,6 +621,7 @@ mount = "Montage"
 wipe = "Effacer les données"
 relabel = "Corriger les contextes SELinux"
 filesystems = "Systèmes de fichiers"
+usb_backup = "Sauvegarde sur USB"
 wallpaper = "Fond d’écran"
 tools = "Outils hors ligne"
 
@@ -1709,3 +1710,13 @@ need_decrypt = "Le stockage interne n’est pas ouvert ; déchiffrez les donnée
 restore = "Rétablir le fond d’écran par défaut"
 reload = "Relire le dossier"
 failed = "Le fond d’écran n’a pas été appliqué : {why}"
+
+[personal_backup]
+button = "Sauvegarde USB"
+confirm = "Sauvegarder"
+note = "Copie les fichiers sélectionnés dans le dossier Skyward/FileBackup de la clé USB. Les originaux restent où ils sont ; la clé est modifiable pendant la copie puis remise en lecture seule."
+done = "Sauvegardé sur USB"
+backing_up = "Sauvegarde sur USB"
+backup_incomplete = "Sauvegarde incomplète"
+backup_stopped = "Arrêté. Une partie de la sauvegarde est peut-être sur la clé."
+backup_failed = "Échec de la sauvegarde : {why}"

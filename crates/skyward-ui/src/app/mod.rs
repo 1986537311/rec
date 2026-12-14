@@ -271,6 +271,9 @@ pub enum Screen {
     /// The wallpaper page: the pictures in internal storage's wallpaper
     /// folder, and restoring the default background.
     Wallpaper,
+    /// Confirming a copy of the entries ticked in the file manager to a
+    /// USB drive, before it is made writable for the copy.
+    UsbBackup,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -298,6 +301,8 @@ pub enum Confirm {
     DeleteEntry,
     /// Delete the entries ticked in the file manager.
     DeleteEntries,
+    /// Copy the entries ticked in the file manager to a USB drive.
+    UsbBackup,
     /// Delete the backup the restore page shows.
     DeleteBackup,
     /// Install the update that waits to be agreed to.
@@ -603,6 +608,9 @@ pub enum Action {
     WallpaperClear,
     /// Read the wallpaper folder again.
     WallpaperReload,
+    /// Copy the entries ticked in the file manager to a USB drive, after
+    /// confirming it.
+    AskUsbBackup,
     /// A control whose work is not wired up yet; touching it says so.
     Unavailable(&'static str),
 }
@@ -826,6 +834,10 @@ pub enum Effect {
     /// Give an entry these permission bits; how it went comes back with
     /// [`App::mode_set`].
     SetMode { path: String, mode: u32 },
+    /// Copy the selected entries of shared storage to a USB drive, keeping
+    /// their paths under Skyward/FileBackup and making the drive writable
+    /// for the copy only.
+    PersonalBackup { paths: Vec<String> },
     /// Read the file at this path to edit it, as much as
     /// [`editor::MAX_BYTES`] and one byte more, telling what it holds with
     /// [`App::text_opened`].

@@ -96,13 +96,17 @@ pub enum FileTask {
     Copy { paths: Vec<String>, into: String },
     Move { paths: Vec<String>, into: String },
     Delete { paths: Vec<String> },
+    PersonalBackup { paths: Vec<String>, into: String },
 }
 
 impl FileTask {
     /// Where each entry the work covers is.
     pub fn paths(&self) -> &[String] {
         match self {
-            FileTask::Copy { paths, .. } | FileTask::Move { paths, .. } | FileTask::Delete { paths } => paths,
+            FileTask::Copy { paths, .. }
+            | FileTask::Move { paths, .. }
+            | FileTask::Delete { paths }
+            | FileTask::PersonalBackup { paths, .. } => paths,
         }
     }
 }
@@ -464,13 +468,16 @@ impl App {
         if matches!(task, FileTask::Copy { .. } | FileTask::Move { .. }) {
             self.state.clip = None;
         }
+        if matches!(task, FileTask::PersonalBackup { .. }) {
+            self.state.usb_backup = None;
+        }
         self.state.job = Some(FileJob { task, progress: None, finished: 0, outcome: None, stopping: false });
         if self.state.ticked.is_some() {
             self.set_ticking(false);
         }
         // The work's page takes the place of the page that asked, sliding
         // in over it.
-        if matches!(self.screen(), Screen::FileInfo | Screen::DeleteEntries) {
+        if matches!(self.screen(), Screen::FileInfo | Screen::DeleteEntries | Screen::UsbBackup) {
             self.leave(false);
             self.state.file = None;
             self.state.asking_delete = false;
@@ -499,6 +506,7 @@ impl App {
             (JobEnd::Done, FileTask::Copy { .. }) => Some(texts::toast::COPIED),
             (JobEnd::Done, FileTask::Move { .. }) => Some(texts::toast::MOVED),
             (JobEnd::Done, FileTask::Delete { .. }) => Some(texts::toast::DELETED),
+            (JobEnd::Done, FileTask::PersonalBackup { .. }) => Some(texts::personal_backup::DONE),
             _ => None,
         };
         job.outcome = Some(end);

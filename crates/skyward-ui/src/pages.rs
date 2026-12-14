@@ -3,7 +3,7 @@ use crate::app::{
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, KernelSuEnd, Keys, LeftOut, LeftOutWhy, Log,
     Menu, Missing, Part, Pick, PkgListing, Place, Region, Rows,
     Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, Tool, UsbDrive, UsbLink, Wipe, clock,
-    ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, SORT_KEYS, TARGETS, TIME_ZONES, UTC, WIPES, installs, listed, slider_place, starting,
+    ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, SORT_KEYS, TARGETS, TIME_ZONES, UTC, USB_DRIVE, WIPES, installs, listed, slider_place, starting,
 };
 use crate::canvas::Canvas;
 use crate::color::Rgba;
@@ -90,6 +90,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Advanced => advanced(cx),
         Screen::Tools => tools(cx),
         Screen::Wallpaper => wallpaper(cx),
+        Screen::UsbBackup => usb_backup(cx),
         Screen::Root => root(cx),
         Screen::KernelSu => kernel_su(cx),
         Screen::KernelSuKmi => kernel_su_kmi(cx),
@@ -167,6 +168,7 @@ pub fn confirm_label(which: Confirm, s: &State) -> (&'static str, bool) {
             (label, true)
         }
         Confirm::DeleteEntry | Confirm::DeleteEntries | Confirm::DeleteBackup => (confirm::DELETE, true),
+        Confirm::UsbBackup => (texts::personal_backup::CONFIRM, false),
         Confirm::Install => (confirm::INSTALL, false),
         Confirm::InstallWipe => (confirm::INSTALL_AND_WIPE, true),
         Confirm::RunScript => (confirm::INSTALL, true),
@@ -4007,10 +4009,11 @@ pub fn files(cx: &Ctx) -> Frame {
         let buttons = [
             (l.pick(texts::files::COPY), look(DockButton::Plain)),
             (l.pick(texts::files::MOVE_TO), look(DockButton::Plain)),
+            (l.pick(texts::personal_backup::BUTTON), look(DockButton::Plain)),
             (l.pick(texts::files::DELETE), look(DockButton::Danger)),
         ];
         let (canvas, rects) = widgets::dock_bar(t, f, files::page(t), None, &buttons);
-        let acts = [Action::PickTicked(FileOp::Copy), Action::PickTicked(FileOp::Move), Action::DeleteTicked];
+        let acts = [Action::PickTicked(FileOp::Copy), Action::PickTicked(FileOp::Move), Action::AskUsbBackup, Action::DeleteTicked];
         let title: Cow<'static, str> = match ticked.len() {
             0 => l.pick(texts::files::TICK_ENTRIES).into(),
             n => texts::files::ticked(l, n as u64).into(),
@@ -4403,6 +4406,38 @@ pub fn delete_entries(cx: &Ctx) -> Frame {
     Frame::new(t, c, out, l.pick(texts::files::DELETE), top)
 }
 
+/// Confirming a copy of the entries ticked in the file manager to a USB
+/// drive. A drive absent or unreadable says so; one shown offers the swipe
+/// that makes it writable and copies the files.
+pub fn usb_backup(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let paths = s.usb_backup.as_ref().expect("the page confirms the entries taken for a backup");
+    let mut c = page(cx);
+    let top = t.m.content_top;
+    let facts = [
+        (l.pick(texts::files::TICKED_ENTRIES), texts::files::line::items(l, paths.len() as u64)),
+        (l.pick(texts::common::LOCATION), format!("{USB_DRIVE}/Skyward/FileBackup")),
+    ];
+    let y = widgets::info_card(&mut c, t, f, top, &facts);
+    let mut out = Vec::new();
+    match &s.usb_drive {
+        Some(UsbDrive::Shown) => {
+            let y = widgets::footnote(&mut c, t, f, y, l.pick(texts::personal_backup::NOTE));
+            let (label, danger) = confirm_label(Confirm::UsbBackup, s);
+            let track = widgets::confirm(&mut c, t, f, y + t.m.dp(24.0), label, danger, s.confirm);
+            out.push(Hit { rect: track, action: Action::Confirm(Confirm::UsbBackup) });
+        }
+        Some(UsbDrive::Unreadable(why)) => {
+            let note = format!("{}: {why}", l.pick(texts::usb_drive::UNREADABLE));
+            widgets::footnote(&mut c, t, f, y, &note);
+        }
+        None => {
+            widgets::footnote(&mut c, t, f, y, l.pick(texts::usb_drive::WANTED));
+        }
+    }
+    Frame::new(t, c, out, l.pick(texts::page::USB_BACKUP), top)
+}
+
 /// Copying, moving or deleting: how far it has come and a way to stop it,
 /// then, if it did not finish, why.
 pub fn file_job(cx: &Ctx) -> Frame {
@@ -4421,9 +4456,11 @@ pub fn file_job(cx: &Ctx) -> Frame {
     // counted in entries.
     let (detail, done) = match (job.progress, &job.task) {
         (None, _) => (l.pick(texts::installing::GETTING_READY).to_string(), 0.0),
-        (Some((bytes, _)), FileTask::Copy { .. }) if bytes.1 > 0 => (said::copied_of(l, fmt::file_size(bytes.0), fmt::file_size(bytes.1)), share(bytes)),
+        (Some((bytes, _)), FileTask::Copy { .. } | FileTask::PersonalBackup { .. }) if bytes.1 > 0 => {
+            (said::copied_of(l, fmt::file_size(bytes.0), fmt::file_size(bytes.1)), share(bytes))
+        }
         (Some((bytes, _)), FileTask::Move { .. }) if bytes.1 > 0 => (said::moved_of(l, fmt::file_size(bytes.0), fmt::file_size(bytes.1)), share(bytes)),
-        (Some((_, entries)), FileTask::Copy { .. }) => (said::copied_items(l, entries.0, entries.1), share(entries)),
+        (Some((_, entries)), FileTask::Copy { .. } | FileTask::PersonalBackup { .. }) => (said::copied_items(l, entries.0, entries.1), share(entries)),
         (Some((_, entries)), FileTask::Move { .. }) => (said::moved_items(l, entries.0, entries.1), share(entries)),
         (Some((_, entries)), FileTask::Delete { .. }) => (said::deleted_items(l, entries.0, entries.1), share(entries)),
     };
@@ -4444,7 +4481,9 @@ pub fn file_job(cx: &Ctx) -> Frame {
                 (JobEnd::Stopped, FileTask::Copy { .. }) => l.pick(said::COPY_STOPPED).to_string(),
                 (JobEnd::Stopped, FileTask::Move { .. }) => l.pick(said::MOVE_STOPPED).to_string(),
                 (JobEnd::Stopped, FileTask::Delete { .. }) => l.pick(said::DELETE_STOPPED).to_string(),
+                (JobEnd::Stopped, FileTask::PersonalBackup { .. }) => l.pick(texts::personal_backup::BACKUP_STOPPED).to_string(),
                 (JobEnd::Failed(why), FileTask::Copy { .. }) => said::copy_failed(l, why),
+                (JobEnd::Failed(why), FileTask::PersonalBackup { .. }) => texts::personal_backup::backup_failed(l, why),
                 (JobEnd::Failed(why), FileTask::Move { .. }) => said::move_failed(l, why),
                 (JobEnd::Failed(why), FileTask::Delete { .. }) => said::delete_failed(l, why),
                 (JobEnd::Done, _) => unreachable!("work done leaves its page"),
@@ -4454,7 +4493,7 @@ pub fn file_job(cx: &Ctx) -> Frame {
             let mut y = y;
             if paths.len() > 1 {
                 let (did, left) = match &job.task {
-                    FileTask::Copy { .. } => (said::COPIED, said::NOT_COPIED),
+                    FileTask::Copy { .. } | FileTask::PersonalBackup { .. } => (said::COPIED, said::NOT_COPIED),
                     FileTask::Move { .. } => (said::MOVED, said::NOT_MOVED),
                     FileTask::Delete { .. } => (said::DELETED, said::NOT_DELETED),
                 };
@@ -4474,6 +4513,8 @@ pub fn file_job(cx: &Ctx) -> Frame {
         (FileTask::Move { .. }, false) => said::MOVE_INCOMPLETE,
         (FileTask::Delete { .. }, true) => said::DELETING,
         (FileTask::Delete { .. }, false) => said::DELETE_INCOMPLETE,
+        (FileTask::PersonalBackup { .. }, true) => texts::personal_backup::BACKING_UP,
+        (FileTask::PersonalBackup { .. }, false) => texts::personal_backup::BACKUP_INCOMPLETE,
     });
     Frame { back: job.outcome.is_some(), ..Frame::new(t, c, out, title, top) }
 }

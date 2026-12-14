@@ -3635,6 +3635,7 @@ impl Pages<'_> {
             Effect::ReadPlace(place, folder) => list_place(&mut self.app, place, folder)?,
             Effect::ReadKoPlace(place, folder) => list_ko_place(&mut self.app, place, folder)?,
             Effect::Paste { op, paths, into, clash } => self.paste(op, paths, into, clash, now)?,
+            Effect::PersonalBackup { paths } => self.personal_backup(paths, now)?,
             Effect::Delete(paths) => {
                 ensure!(self.worker.is_none(), "work on files is under way already");
                 self.worker = Some(filework::Worker::start(filework::Task::Delete { paths: paths.iter().map(PathBuf::from).collect() })?);
@@ -4001,6 +4002,33 @@ impl Pages<'_> {
                 self.app.install(cancelled, now);
             }
         }
+        Ok(())
+    }
+
+    /// Copy the selected entries of shared storage to the USB drive shown
+    /// at USB_DRIVE, in a batch under Skyward/FileBackup. The drive is made
+    /// writable by the worker for the copy and read-only again after it.
+    fn personal_backup(&mut self, paths: Vec<String>, now: u64) -> Result<()> {
+        if self.worker.is_some() {
+            self.app.report("work on files is under way already", now);
+            return Ok(());
+        }
+        if !self.app.state.data.storage_open() {
+            self.app.report("internal storage is not open", now);
+            return Ok(());
+        }
+        if !matches!(self.app.state.usb_drive, Some(UsbDrive::Shown)) {
+            self.app.report("no USB drive is mounted", now);
+            return Ok(());
+        }
+        let sources: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+        let task = filework::Task::PersonalBackup {
+            root: PathBuf::from(skyward_crypto::data::SDCARD),
+            sources,
+            mount: PathBuf::from(USB_DRIVE),
+        };
+        self.worker = Some(filework::Worker::start(task)?);
+        self.app.file_job_started(FileTask::PersonalBackup { paths, into: format!("{USB_DRIVE}/Skyward/FileBackup") });
         Ok(())
     }
 

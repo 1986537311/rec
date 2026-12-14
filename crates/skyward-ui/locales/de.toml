@@ -616,6 +616,7 @@ mount = "Einhängen"
 wipe = "Daten löschen"
 relabel = "SELinux-Kontexte reparieren"
 filesystems = "Dateisysteme"
+usb_backup = "Auf USB sichern"
 wallpaper = "Hintergrundbild"
 tools = "Offline-Werkzeuge"
 
@@ -1695,3 +1696,13 @@ need_decrypt = "Der interne Speicher ist nicht geöffnet; entschlüssele zuerst 
 restore = "Standardhintergrund wiederherstellen"
 reload = "Ordner erneut lesen"
 failed = "Das Hintergrundbild wurde nicht angewendet: {why}"
+
+[personal_backup]
+button = "USB-Sicherung"
+confirm = "Sichern"
+note = "Kopiert die ausgewählten Dateien in den Ordner Skyward/FileBackup des USB-Laufwerks. Die Originale bleiben, wo sie sind; das Laufwerk ist während des Kopierens beschreibbar und danach wieder schreibgeschützt."
+done = "Auf USB gesichert"
+backing_up = "Sicherung auf USB läuft"
+backup_incomplete = "Sicherung unvollständig"
+backup_stopped = "Angehalten. Ein Teil der Sicherung könnte auf dem Laufwerk liegen."
+backup_failed = "Sicherung fehlgeschlagen: {why}"

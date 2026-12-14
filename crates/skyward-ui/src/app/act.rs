@@ -332,6 +332,16 @@ impl App {
                     self.open(Screen::DeleteEntries);
                 }
             }
+            Action::AskUsbBackup => {
+                let paths = self.ticked_paths();
+                if paths.is_empty() {
+                    self.say(l.pick(texts::toast::CHOOSE_ENTRIES), now);
+                } else {
+                    self.state.usb_backup = Some(paths);
+                    self.state.confirm = 0.0;
+                    self.open(Screen::UsbBackup);
+                }
+            }
             // A folder cannot go inside itself, and entries moved to the
             // folder they are in stay put: they stay picked for another
             // folder.
@@ -1520,6 +1530,14 @@ impl App {
             }
             Confirm::DeleteEntry => fx.push(Effect::Delete(vec![self.entry_path()])),
             Confirm::DeleteEntries => fx.push(Effect::Delete(self.ticked_paths())),
+            Confirm::UsbBackup => {
+                if matches!(self.state.usb_drive, Some(UsbDrive::Shown))
+                    && let Some(paths) = self.state.usb_backup.clone()
+                    && !paths.is_empty()
+                {
+                    fx.push(Effect::PersonalBackup { paths });
+                }
+            }
             // The partition has to be open; whether its users have unlocked
             // their own files makes no difference.
             Confirm::Relabel => match self.state.data {
