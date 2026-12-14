@@ -187,6 +187,9 @@ impl App {
         let mut s = self.top().1;
         drag_by(&mut s, &mut self.pull, max, d);
         self.top_mut().1 = s;
+        // A page let go of at its end keeps following what is added to it;
+        // one held anywhere else stays where the finger put it.
+        self.follow_end = s >= max;
     }
 }
 

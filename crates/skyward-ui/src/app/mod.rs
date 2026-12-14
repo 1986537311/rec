@@ -1520,6 +1520,10 @@ pub struct App {
     /// The About page field's dither, made for the screen once.
     dither: Option<glow::Dither>,
     toast: Option<(String, u64)>,
+    /// Whether the page follows what it shows to its end: the install
+    /// page stays at the last line its script showed, until a finger takes
+    /// the page over.
+    follow_end: bool,
     /// When a pattern the secure hardware turned down, still showing on
     /// the decrypt page's grid, is wiped from it.
     pattern_wipe: Option<u64>,
@@ -1667,6 +1671,7 @@ impl App {
             leaving_saved: false,
             dither: None,
             toast: None,
+            follow_end: false,
             pattern_wipe: None,
             drag: Drag::Idle,
             field: None,
