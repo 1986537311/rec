@@ -56,6 +56,9 @@ pub struct State {
     /// The wallpaper shown under the pages, once chosen or read from
     /// /metadata; none for the default background.
     pub wallpaper: Option<Wallpaper>,
+    /// The picture the preview page shows, its path and image, while it is
+    /// read to be applied.
+    pub wallpaper_preview: Option<(String, Wallpaper)>,
     /// Why the last wallpaper chosen was not applied, as the wallpaper page
     /// says.
     pub wallpaper_notice: Option<String>,
@@ -397,6 +400,7 @@ impl Default for State {
             stopwatch: Stopwatch::default(),
             countdown: Countdown::default(),
             wallpaper: None,
+            wallpaper_preview: None,
             wallpaper_notice: None,
             wallpaper_folder: Folder::new(crate::wallpaper::SOURCE),
             applications: Ok(Vec::new()),

@@ -1683,6 +1683,10 @@ restore = "既定の壁紙に戻す"
 reload = "フォルダーを読み直す"
 failed = "壁紙を適用できませんでした：{why}"
 
+preview_title = "壁紙プレビュー"
+preview = "画像をプレビュー"
+set = "壁紙に設定"
+apply = "壁紙を適用"
 [personal_backup]
 button = "USB バックアップ"
 confirm = "バックアップ"
@@ -1720,3 +1724,4 @@ force_remove = "インストールファイルを強制削除"
 remove_swipe = "スライドしてインストールファイルを強制削除"
 remove_note = "通常のアンインストールではありません。分割 APK を含むインストールディレクトリを完全に削除します。再起動後、Android がデータを消去したり記録を残したりする場合があります。復元は保証されません。戻るでキャンセルします。"
 detail_title = "アプリの詳細"
+

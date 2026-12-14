@@ -1697,6 +1697,10 @@ restore = "Varsayılan duvar kağıdını geri yükle"
 reload = "Klasörü yeniden oku"
 failed = "Duvar kağıdı uygulanamadı: {why}"
 
+preview_title = "Duvar kağıdı önizlemesi"
+preview = "Resmi önizle"
+set = "Duvar kağıdı yap"
+apply = "Duvar kağıdını uygula"
 [personal_backup]
 button = "USB yedeği"
 confirm = "Yedekle"
@@ -1734,3 +1738,4 @@ force_remove = "Kurulum dosyalarını zorla kaldır"
 remove_swipe = "Kurulum dosyalarını zorla kaldırmak için kaydırın"
 remove_note = "Normal bir kaldırma değildir. Kurulum klasörü (bölünmüş APK’lar dahil) kalıcı olarak silinir. Android yeniden başlatmada verileri temizleyebilir veya kayıt bırakabilir. Kurtarma garanti edilmez. Geri iptal eder."
 detail_title = "Uygulama ayrıntıları"
+

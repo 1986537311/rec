@@ -1683,6 +1683,10 @@ restore = "恢復預設桌布"
 reload = "重新讀取資料夾"
 failed = "桌布未套用：{why}"
 
+preview_title = "桌布預覽"
+preview = "預覽圖片"
+set = "設為桌布"
+apply = "套用此桌布"
 [personal_backup]
 button = "備份到USB"
 confirm = "開始備份"
@@ -1720,3 +1724,4 @@ force_remove = "強制移除安裝檔案"
 remove_swipe = "滑動以強制移除安裝檔案"
 remove_note = "這不是正常解除安裝。將永久刪除上述安裝目錄（含拆分 APK）；Android 重啟後可能清理資料或保留記錄，復原無法保證。返回取消。"
 detail_title = "應用程式詳情"
+

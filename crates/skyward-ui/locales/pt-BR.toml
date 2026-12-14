@@ -1711,6 +1711,10 @@ restore = "Restaurar papel de parede padrão"
 reload = "Ler a pasta novamente"
 failed = "O papel de parede não foi aplicado: {why}"
 
+preview_title = "Prévia do papel de parede"
+preview = "Pré-visualizar imagem"
+set = "Definir como papel de parede"
+apply = "Aplicar papel de parede"
 [personal_backup]
 button = "Backup USB"
 confirm = "Fazer backup"
@@ -1748,3 +1752,4 @@ force_remove = "Forçar remoção dos arquivos de instalação"
 remove_swipe = "Deslize para remover os arquivos de instalação"
 remove_note = "Não é uma desinstalação normal. Remove permanentemente a pasta de instalação, incluindo APKs divididos. O Android pode limpar dados ou deixar registros ao reiniciar. A recuperação não é garantida. Voltar cancela."
 detail_title = "Detalhes do aplicativo"
+

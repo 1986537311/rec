@@ -1683,6 +1683,10 @@ restore = "Pulihkan wallpaper bawaan"
 reload = "Baca folder lagi"
 failed = "Wallpaper tidak diterapkan: {why}"
 
+preview_title = "Pratinjau wallpaper"
+preview = "Pratinjau gambar"
+set = "Jadikan wallpaper"
+apply = "Terapkan wallpaper"
 [personal_backup]
 button = "Cadangan USB"
 confirm = "Cadangkan"
@@ -1720,3 +1724,4 @@ force_remove = "Paksa hapus file instalasi"
 remove_swipe = "Geser untuk menghapus paksa file instalasi"
 remove_note = "Ini bukan uninstal biasa. Direktori instalasi, termasuk split APK, dihapus permanen. Android dapat membersihkan data atau menyisakan catatan saat reboot. Pemulihan tidak dijamin. Kembali membatalkan."
 detail_title = "Detail aplikasi"
+

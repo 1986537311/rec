@@ -1683,6 +1683,10 @@ restore = "恢复默认壁纸"
 reload = "重新读取文件夹"
 failed = "壁纸未应用：{why}"
 
+preview_title = "壁纸预览"
+preview = "预览图片"
+set = "设为壁纸"
+apply = "应用此壁纸"
 [personal_backup]
 button = "备份到USB"
 confirm = "开始备份"
@@ -1720,3 +1724,4 @@ force_remove = "强制移除安装文件"
 remove_swipe = "滑动以强制移除安装文件"
 remove_note = "这不是正常卸载。将永久删除上述安装目录（含拆分 APK）；Android 重启后可能清理数据或保留记录，恢复无法保证。返回取消。"
 detail_title = "应用详情"
+

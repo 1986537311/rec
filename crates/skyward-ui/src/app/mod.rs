@@ -271,6 +271,8 @@ pub enum Screen {
     /// The wallpaper page: the pictures in internal storage's wallpaper
     /// folder, and restoring the default background.
     Wallpaper,
+    /// One wallpaper picture, scaled over the screen, to apply or leave.
+    WallpaperPreview,
     /// Confirming a copy of the entries ticked in the file manager to a
     /// USB drive, before it is made writable for the copy.
     UsbBackup,
@@ -616,6 +618,14 @@ pub enum Action {
     WallpaperClear,
     /// Read the wallpaper folder again.
     WallpaperReload,
+    /// Preview the picture at this place in the wallpaper folder.
+    WallpaperPreview(usize),
+    /// Preview the image the file page shows as a wallpaper.
+    PreviewFileWallpaper,
+    /// Set the image the file page shows as the wallpaper.
+    ApplyFileWallpaper,
+    /// Apply the wallpaper on its preview page.
+    ConfirmWallpaperPreview,
     /// Copy the entries ticked in the file manager to a USB drive, after
     /// confirming it.
     AskUsbBackup,
@@ -785,6 +795,9 @@ pub enum Effect {
     /// background with none; how it went comes back with
     /// [`App::wallpaper_applied`].
     SetWallpaper(Option<String>),
+    /// Read this picture as a wallpaper for the preview page, telling it
+    /// with [`App::wallpaper_previewed`].
+    PreviewWallpaper(String),
     /// Read the installed applications from the phone's package records,
     /// telling them with [`App::set_applications`].
     ReadApplications,

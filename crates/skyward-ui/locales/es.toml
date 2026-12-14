@@ -1711,6 +1711,10 @@ restore = "Restaurar el fondo predeterminado"
 reload = "Volver a leer la carpeta"
 failed = "No se aplicó el fondo de pantalla: {why}"
 
+preview_title = "Vista previa del fondo"
+preview = "Previsualizar imagen"
+set = "Usar como fondo"
+apply = "Aplicar fondo"
 [personal_backup]
 button = "Copia USB"
 confirm = "Copiar"
@@ -1748,3 +1752,4 @@ force_remove = "Forzar eliminación de archivos de instalación"
 remove_swipe = "Desliza para eliminar los archivos de instalación"
 remove_note = "No es una desinstalación normal. Elimina permanentemente la carpeta de instalación, incluidos los APK divididos. Android puede limpiar datos o dejar registros al reiniciar. No se garantiza la recuperación. Atrás cancela."
 detail_title = "Detalles de la aplicación"
+

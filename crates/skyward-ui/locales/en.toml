@@ -1940,6 +1940,10 @@ restore = "Restore default wallpaper"
 reload = "Read the folder again"
 failed = "The wallpaper was not applied: {why}"
 
+preview_title = "Wallpaper preview"
+preview = "Preview image"
+set = "Set as wallpaper"
+apply = "Apply wallpaper"
 [personal_backup]
 button = "USB backup"
 confirm = "Back up"
@@ -1977,3 +1981,4 @@ force_remove = "Force remove installation files"
 remove_swipe = "Slide to force-remove installation files"
 remove_note = "Not a normal uninstall. Permanently removes the installation directory, including split APKs. Android may clean data or leave records on reboot. Recovery is not guaranteed. Back cancels."
 detail_title = "Application details"
+

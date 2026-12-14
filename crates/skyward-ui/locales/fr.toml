@@ -1711,6 +1711,10 @@ restore = "Rétablir le fond d’écran par défaut"
 reload = "Relire le dossier"
 failed = "Le fond d’écran n’a pas été appliqué : {why}"
 
+preview_title = "Aperçu du fond d’écran"
+preview = "Aperçu de l’image"
+set = "Définir comme fond d’écran"
+apply = "Appliquer le fond d’écran"
 [personal_backup]
 button = "Sauvegarde USB"
 confirm = "Sauvegarder"
@@ -1748,3 +1752,4 @@ force_remove = "Forcer la suppression des fichiers d’installation"
 remove_swipe = "Glissez pour supprimer les fichiers d’installation"
 remove_note = "Ce n’est pas une désinstallation normale. Le dossier d’installation, y compris les APK fractionnés, est supprimé définitivement. Android peut nettoyer les données ou laisser des entrées au redémarrage. La récupération n’est pas garantie. Retour annule."
 detail_title = "Détails de l’application"
+

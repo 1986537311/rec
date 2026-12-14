@@ -3645,6 +3645,11 @@ impl Pages<'_> {
                 let result = crate::wallpaper_store::apply(source.as_deref().map(Path::new), (w, h)).map_err(|e| format!("{e:#}"));
                 self.app.wallpaper_applied(result, now);
             }
+            Effect::PreviewWallpaper(path) => {
+                let (w, h) = self.surface.size();
+                let image = crate::wallpaper_store::read_image(Path::new(&path), (w, h)).map_err(|e| format!("{e:#}"));
+                self.app.wallpaper_previewed(path, image, now);
+            }
             Effect::ReadPlace(place, folder) => list_place(&mut self.app, place, folder)?,
             Effect::ReadKoPlace(place, folder) => list_ko_place(&mut self.app, place, folder)?,
             Effect::Paste { op, paths, into, clash } => self.paste(op, paths, into, clash, now)?,

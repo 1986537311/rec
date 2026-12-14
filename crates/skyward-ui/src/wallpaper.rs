@@ -140,6 +140,47 @@ impl Wallpaper {
         Ok(Self { width, height, pixels: pixels.into() })
     }
 
+    /// Draw a bounded preview of the wallpaper on rows `top` to `top + height`
+    /// of `canvas`, scaled to its width, without changing the page.
+    pub fn paint_preview(&self, canvas: &mut Canvas, top: u32, height: u32) {
+        if height == 0 || canvas.w == 0 {
+            return;
+        }
+        let held = canvas.held();
+        let width = canvas.w;
+        let bottom = top.saturating_add(height).min(held.end);
+        for y in top.max(held.start)..bottom {
+            let source_y = ((y - top) as u64 * self.height as u64 / height as u64) as usize;
+            canvas.paint_row(y, |x| {
+                let source_x = (x as u64 * self.width as u64 / width as u64) as usize;
+                let at = (source_y * self.width as usize + source_x) * 4;
+                Rgba { r: self.pixels[at], g: self.pixels[at + 1], b: self.pixels[at + 2], a: 255 }
+            });
+        }
+    }
+
+    /// Blend the wallpaper's colours into the sampled field `field` on a
+    /// screen of `screen` pixels, so the About page's field carries the
+    /// chosen picture under its glow and cards.
+    pub(crate) fn blend_into_field(&self, field: &mut crate::glow::Field, screen: (u32, u32), strength: f32) {
+        if screen.0 == 0 || screen.1 == 0 || field.cols == 0 || field.rows == 0 {
+            return;
+        }
+        let (xs, ys) = cover(self.width, self.height, screen.0, screen.1);
+        let mix = strength.clamp(0.0, 1.0);
+        for j in 0..field.rows {
+            let y = (j * field.cell).min(screen.1 as usize - 1);
+            for i in 0..field.cols {
+                let x = (i * field.cell).min(screen.0 as usize - 1);
+                let at = (ys[y] * self.width as usize + xs[x]) * 4;
+                let pixel = &mut field.rgb[j * field.cols + i];
+                for (channel, value) in pixel.iter_mut().zip([self.pixels[at], self.pixels[at + 1], self.pixels[at + 2]]) {
+                    *channel = *channel * (1.0 - mix) + f32::from(value) * mix;
+                }
+            }
+        }
+    }
+
     /// Write the wallpaper as an RGBA PNG.
     pub fn write_png(&self, output: impl Write) -> Result<()> {
         let mut encoder = png::Encoder::new(output, self.width, self.height);
@@ -350,6 +391,16 @@ mod tests {
             }
             assert_eq!(canvas.data, expected);
         }
+    }
+
+    #[test]
+    fn a_preview_is_painted_only_on_the_rows_held() {
+        let wallpaper = Wallpaper { width: 2, height: 1, pixels: Arc::from([10, 20, 30, 255, 40, 50, 60, 255]) };
+        let mut canvas = Canvas::band(4, 6, 2..4, 0..4, Rgba::rgb(0, 0, 0));
+        wallpaper.paint_preview(&mut canvas, 1, 4);
+        assert_eq!(canvas.held(), 2..4);
+        assert_eq!(&canvas.data[..4], &[10, 20, 30, 255]);
+        assert_eq!(&canvas.data[4..8], &[10, 20, 30, 255]);
     }
 
     #[test]

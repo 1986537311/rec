@@ -1711,6 +1711,10 @@ restore = "Ripristina sfondo predefinito"
 reload = "Leggi di nuovo la cartella"
 failed = "Lo sfondo non è stato applicato: {why}"
 
+preview_title = "Anteprima sfondo"
+preview = "Anteprima immagine"
+set = "Imposta come sfondo"
+apply = "Applica sfondo"
 [personal_backup]
 button = "Backup USB"
 confirm = "Esegui backup"
@@ -1748,3 +1752,4 @@ force_remove = "Rimuovi con forza i file di installazione"
 remove_swipe = "Scorri per rimuovere i file di installazione"
 remove_note = "Non è una disinstallazione normale. La cartella di installazione, inclusi gli APK divisi, viene eliminata definitivamente. Android può pulire i dati o lasciare voci al riavvio. Il recupero non è garantito. Indietro annulla."
 detail_title = "Dettagli applicazione"
+

@@ -1725,6 +1725,10 @@ restore = "Przywróć domyślne tło"
 reload = "Odczytaj folder ponownie"
 failed = "Nie zastosowano tapety: {why}"
 
+preview_title = "Podgląd tapety"
+preview = "Podgląd obrazu"
+set = "Ustaw jako tapetę"
+apply = "Zastosuj tapetę"
 [personal_backup]
 button = "Kopia na USB"
 confirm = "Utwórz kopię"
@@ -1762,3 +1766,4 @@ force_remove = "Wymuś usunięcie plików instalacji"
 remove_swipe = "Przesuń, aby wymusić usunięcie plików instalacji"
 remove_note = "To nie jest zwykłe odinstalowanie. Katalog instalacji, łącznie z split APK, zostanie trwale usunięty. Android może wyczyścić dane lub pozostawić wpisy po ponownym uruchomieniu. Odzyskanie nie jest gwarantowane. Wstecz anuluje."
 detail_title = "Szczegóły aplikacji"
+

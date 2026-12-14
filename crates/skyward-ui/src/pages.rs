@@ -91,6 +91,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Tools => tools(cx),
         Screen::Wallpaper => wallpaper(cx),
         Screen::UsbBackup => usb_backup(cx),
+        Screen::WallpaperPreview => wallpaper_preview(cx),
         Screen::Applications => applications(cx),
         Screen::ApplicationDetail => application_detail(cx),
         Screen::Root => root(cx),
@@ -2652,7 +2653,7 @@ pub fn wallpaper(cx: &Ctx) -> Frame {
             Ok(entries) => {
                 for (i, entry) in entries.iter().enumerate() {
                     rows.push(Row::new(&entry.name).trail(Trail::None));
-                    acts.push(Action::WallpaperSet(i));
+                    acts.push(Action::WallpaperPreview(i));
                 }
             }
             Err(why) => {
@@ -2672,6 +2673,31 @@ pub fn wallpaper(cx: &Ctx) -> Frame {
     }
     let y = widgets::footnote(&mut c, t, f, y, l.pick(texts::wallpaper::FOLDER));
     Frame::new(t, fit(c, t, y), out, l.pick(texts::page::WALLPAPER), top)
+}
+
+/// One wallpaper picture, scaled over the screen, with the choices to
+/// apply it or leave it.
+pub fn wallpaper_preview(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let controls = widgets::list(
+        &mut c,
+        t,
+        f,
+        top,
+        &[
+            Row::new(l.pick(texts::wallpaper::APPLY)),
+            Row::new(l.pick(texts::common::CANCEL)),
+        ],
+    );
+    let y = controls.bottom.ceil() as u32;
+    let height = t.m.h.saturating_sub(y).max(1);
+    if let Some((_, image)) = &s.wallpaper_preview {
+        image.paint_preview(&mut c, y, height);
+    }
+    let out = hits(&controls.rows, &[Action::ConfirmWallpaperPreview, Action::Back]);
+    Frame::new(t, fit(c, t, (y + height) as f32), out, l.pick(texts::wallpaper::PREVIEW_TITLE), top)
 }
 
 /// The vbmeta flags of the slot: dm-verity, the bootloader's verification,
@@ -4240,6 +4266,12 @@ pub fn file_info(cx: &Ctx) -> Frame {
     if e.kind == FileKind::File {
         rows.push(Row::new(l.pick(texts::files::EDIT)));
         acts.push(Action::EditEntry);
+        if crate::wallpaper::image_name(&e.name) {
+            rows.push(Row::new(l.pick(texts::wallpaper::PREVIEW)));
+            rows.push(Row::new(l.pick(texts::wallpaper::SET)));
+            acts.push(Action::PreviewFileWallpaper);
+            acts.push(Action::ApplyFileWallpaper);
+        }
     }
     rows.extend([Row::new(l.pick(texts::files::COPY)), Row::new(l.pick(texts::files::MOVE_TO)), Row::new(l.pick(texts::files::RENAME))]);
     acts.extend([Action::PickEntry(FileOp::Copy), Action::PickEntry(FileOp::Move), Action::RenameEntry]);

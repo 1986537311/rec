@@ -1697,6 +1697,10 @@ restore = "Khôi phục hình nền mặc định"
 reload = "Đọc lại thư mục"
 failed = "Hình nền chưa được áp dụng: {why}"
 
+preview_title = "Xem trước hình nền"
+preview = "Xem trước ảnh"
+set = "Đặt làm hình nền"
+apply = "Áp dụng hình nền"
 [personal_backup]
 button = "Sao lưu USB"
 confirm = "Sao lưu"
@@ -1734,3 +1738,4 @@ force_remove = "Buộc xóa tệp cài đặt"
 remove_swipe = "Trượt để buộc xóa tệp cài đặt"
 remove_note = "Đây không phải gỡ cài đặt thông thường. Thư mục cài đặt, gồm cả split APK, bị xóa vĩnh viễn. Android có thể dọn dữ liệu hoặc để lại bản ghi sau khi khởi động lại. Việc khôi phục không được bảo đảm. Quay lại để hủy."
 detail_title = "Chi tiết ứng dụng"
+

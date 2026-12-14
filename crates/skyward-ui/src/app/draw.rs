@@ -308,9 +308,6 @@ impl App {
             }
         }
         self.compose_detail(out, f, info, now);
-        if self.turn.is_none() {
-            self.paint_wallpaper(out);
-        }
         let t = self.theme();
         self.draw_back_cue(out, &t, now);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status);
@@ -518,6 +515,9 @@ impl App {
             let fade = (1.0 - scroll / m.dp(ABOUT_FIELD_DP)).clamp(0.0, 1.0);
             let top = (widgets::bar_bottom(t) + m.dp(ABOUT_FIELD_DP)) / m.h as f32;
             let mut field = glow::sample(glow, out.w as usize, out.h as usize, FIELD_CELL, top, t.pal.bg, fade);
+            if let Some(wallpaper) = self.state.wallpaper.as_ref() {
+                wallpaper.blend_into_field(&mut field, (out.w, out.h), 0.6);
+            }
             if rise > 0 {
                 field.rise(rise, t.pal.bg);
             }
@@ -672,6 +672,12 @@ impl App {
         if let Some(menu) = &frame.menu {
             out.lay(&menu.canvas, menu.at.0, menu.at.1, 1.0);
             shine(out, Group::Menu);
+        }
+        // The wallpaper is part of the page canvas itself, so a page
+        // sliding in or out carries it too. A split view paints it over
+        // the composed panes instead, where one picture spans both.
+        if !self.split_active() {
+            self.paint_wallpaper(out);
         }
     }
 
@@ -854,6 +860,20 @@ impl App {
         }
         self.wake(now);
         self.refresh();
+    }
+
+    /// The runtime tried to read the picture chosen as a wallpaper: its
+    /// preview page opens with it, or the pages say why it could not be
+    /// read.
+    pub fn wallpaper_previewed(&mut self, path: String, image: Result<crate::wallpaper::Wallpaper, String>, now: u64) {
+        match image {
+            Ok(image) => {
+                self.state.wallpaper_preview = Some((path, image));
+                self.open(Screen::WallpaperPreview);
+                self.refresh();
+            }
+            Err(why) => self.report(&why, now),
+        }
     }
 
     /// Draw the chosen wallpaper under the page colour on the composed

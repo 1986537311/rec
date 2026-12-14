@@ -1134,6 +1134,38 @@ impl App {
                 return vec![Effect::SetWallpaper(None)];
             }
             Action::WallpaperReload => return vec![Effect::ReadWallpapers],
+            Action::WallpaperPreview(i) => {
+                let path = if self.state.data.storage_open()
+                    && let Ok(entries) = &self.state.wallpaper_folder.entries
+                    && let Some(entry) = entries.get(i)
+                    && matches!(entry.kind, FileKind::File)
+                    && crate::wallpaper::image_name(&entry.name)
+                {
+                    Some(std::path::Path::new(crate::wallpaper::SOURCE).join(&entry.name).to_string_lossy().into_owned())
+                } else {
+                    None
+                };
+                if let Some(path) = path {
+                    return vec![Effect::PreviewWallpaper(path)];
+                }
+            }
+            Action::PreviewFileWallpaper => {
+                if self.state.file.as_ref().is_some_and(|e| matches!(e.kind, FileKind::File) && crate::wallpaper::image_name(&e.name)) {
+                    return vec![Effect::PreviewWallpaper(self.entry_path())];
+                }
+            }
+            Action::ApplyFileWallpaper => {
+                if self.state.file.as_ref().is_some_and(|e| matches!(e.kind, FileKind::File) && crate::wallpaper::image_name(&e.name)) {
+                    self.state.wallpaper_notice = None;
+                    return vec![Effect::SetWallpaper(Some(self.entry_path()))];
+                }
+            }
+            Action::ConfirmWallpaperPreview => {
+                if let Some((path, _)) = &self.state.wallpaper_preview {
+                    self.state.wallpaper_notice = None;
+                    return vec![Effect::SetWallpaper(Some(path.clone()))];
+                }
+            }
             Action::Unavailable(text) => self.say(text, now),
         }
         Vec::new()
