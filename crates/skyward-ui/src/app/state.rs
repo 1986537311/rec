@@ -1,6 +1,7 @@
 //! What the pages show and the user changes, all in one place.
 
 use super::*;
+use crate::wallpaper::Wallpaper;
 
 /// Something the recovery started without, as it could not be opened or
 /// read: the pages come up all the same, and the home page tells of it.
@@ -52,6 +53,14 @@ pub struct State {
     /// The offline tools: the stopwatch and the countdown.
     pub stopwatch: Stopwatch,
     pub countdown: Countdown,
+    /// The wallpaper shown under the pages, once chosen or read from
+    /// /metadata; none for the default background.
+    pub wallpaper: Option<Wallpaper>,
+    /// Why the last wallpaper chosen was not applied, as the wallpaper page
+    /// says.
+    pub wallpaper_notice: Option<String>,
+    /// The pictures in internal storage's wallpaper folder.
+    pub wallpaper_folder: Folder,
     /// How the file manager orders the entries of a folder.
     pub sort: SortKey,
     pub sort_desc: bool,
@@ -372,6 +381,9 @@ impl Default for State {
             tool_now: 0,
             stopwatch: Stopwatch::default(),
             countdown: Countdown::default(),
+            wallpaper: None,
+            wallpaper_notice: None,
+            wallpaper_folder: Folder::new(crate::wallpaper::SOURCE),
             sort: SortKey::Name,
             sort_desc: false,
             files_query: Line::default(),
@@ -602,6 +614,7 @@ impl State {
             Screen::ChooseKo(Place::Storage) => &self.ko_storage,
             Screen::ChooseKo(Place::UsbDrive) => &self.ko_drive,
             Screen::PackageFolder => &self.pkg_folder,
+            Screen::Wallpaper => &self.wallpaper_folder,
             other => unreachable!("{other:?} lists no folder"),
         }
     }
@@ -614,6 +627,7 @@ impl State {
             Screen::ChooseKo(Place::Storage) => &mut self.ko_storage,
             Screen::ChooseKo(Place::UsbDrive) => &mut self.ko_drive,
             Screen::PackageFolder => &mut self.pkg_folder,
+            Screen::Wallpaper => &mut self.wallpaper_folder,
             other => unreachable!("{other:?} lists no folder"),
         }
     }

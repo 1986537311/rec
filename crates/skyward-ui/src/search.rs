@@ -74,6 +74,7 @@ pub const ENTRIES: &[Entry] = &[
     entry(texts::settings::ADB, SETTINGS, Screen::Settings, keys::ADB),
     entry(page::LANGUAGE, SETTINGS, Screen::Language, keys::LANGUAGE),
     entry(page::TIME_ZONE, SETTINGS, Screen::TimeZone, keys::TIME_ZONE),
+    entry(page::WALLPAPER, SETTINGS, Screen::Wallpaper, keys::WALLPAPER),
     // After the settings: in some languages its title holds their name,
     // and whoever types that name looks for them.
     entry(texts::wipe::RESET, page::WIPE, Screen::FactoryReset, keys::FACTORY_RESET),

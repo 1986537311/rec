@@ -703,6 +703,7 @@ mount = "Mount"
 wipe = "Wipe data"
 relabel = "Fix SELinux contexts"
 filesystems = "Filesystems"
+wallpaper = "Wallpaper"
 tools = "Offline tools"
 
 [home]
@@ -1137,6 +1138,7 @@ skyward_update = "update upgrade release github"
 specs = "specs"
 license = "license agpl"
 fonts = "font misans kirkmono"
+wallpaper = "wallpaper background picture image"
 tools = "tools offline tool stopwatch timer countdown"
 
 # The backup page: what to take, where it goes, and how.
@@ -1928,3 +1930,11 @@ running = "Running"
 paused = "Paused"
 finished = "Time is up"
 note = "The stopwatch and countdown keep time while other pages show."
+
+[wallpaper]
+folder = "Put JPEG or PNG pictures in /sdcard/Skyward/wallpaper and pick one here."
+none = "No JPEG or PNG pictures found."
+need_decrypt = "Internal storage is not open; decrypt data first."
+restore = "Restore default wallpaper"
+reload = "Read the folder again"
+failed = "The wallpaper was not applied: {why}"

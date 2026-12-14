@@ -60,6 +60,8 @@ mod wifi;
 #[cfg(target_os = "android")]
 mod wipe;
 #[cfg(target_os = "android")]
+mod wallpaper_store;
+#[cfg(target_os = "android")]
 mod wlan;
 
 #[derive(Parser)]

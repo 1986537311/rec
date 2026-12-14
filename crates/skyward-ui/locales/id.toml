@@ -611,6 +611,7 @@ mount = "Mount"
 wipe = "Hapus data"
 relabel = "Perbaiki konteks SELinux"
 filesystems = "Sistem file"
+wallpaper = "Wallpaper"
 tools = "Alat offline"
 
 [home]
@@ -977,6 +978,7 @@ skyward_update = "pembaruan perbarui versi rilis unduh"
 specs = "spesifikasi spek semua"
 license = "lisensi sumber terbuka"
 fonts = "huruf antarmuka tampilan"
+wallpaper = "wallpaper latar belakang gambar"
 tools = "alat tools stopwatch timer hitung mundur"
 
 [backup]
@@ -1671,3 +1673,11 @@ running = "Berjalan"
 paused = "Dijeda"
 finished = "Waktu habis"
 note = "Stopwatch dan hitung mundur tetap berjalan saat halaman lain ditampilkan."
+
+[wallpaper]
+folder = "Letakkan gambar JPEG atau PNG di /sdcard/Skyward/wallpaper lalu pilih salah satu di sini."
+none = "Tidak ada gambar JPEG atau PNG yang ditemukan."
+need_decrypt = "Penyimpanan internal belum dibuka; dekripsi data terlebih dahulu."
+restore = "Pulihkan wallpaper bawaan"
+reload = "Baca folder lagi"
+failed = "Wallpaper tidak diterapkan: {why}"

@@ -626,6 +626,7 @@ mount = "Монтирование"
 wipe = "Очистка данных"
 relabel = "Исправить контексты SELinux"
 filesystems = "Файловые системы"
+wallpaper = "Обои"
 tools = "Офлайн-инструменты"
 
 [home]
@@ -1004,6 +1005,7 @@ skyward_update = "obnovlenie versiya vypusk"
 specs = "parametry kharakteristiki"
 license = "litsenziya licenziya"
 fonts = "shrift shrifty"
+wallpaper = "oboi wallpaper fon izobrazhenie"
 tools = "tools instrumenty taymer sekundomer"
 
 [backup]
@@ -1713,3 +1715,11 @@ running = "Идёт"
 paused = "На паузе"
 finished = "Время вышло"
 note = "Секундомер и таймер продолжают идти, пока открыты другие страницы."
+
+[wallpaper]
+folder = "Поместите изображения JPEG или PNG в /sdcard/Skyward/wallpaper и выберите одно здесь."
+none = "Изображения JPEG или PNG не найдены."
+need_decrypt = "Внутреннее хранилище не открыто; сначала расшифруйте данные."
+restore = "Восстановить обои по умолчанию"
+reload = "Прочитать папку снова"
+failed = "Обои не применены: {why}"

@@ -471,6 +471,8 @@ impl App {
                 std::iter::once(self.find_backups()).chain(systems).chain(std::iter::once(measure)).collect()
             }
             Screen::Logs => vec![Effect::ReadLogSources],
+            Screen::Wallpaper if self.state.data.storage_open() => vec![Effect::ReadWallpapers],
+            Screen::Wallpaper => Vec::new(),
             Screen::Files => {
                 self.state.files_query.clear();
                 self.state.files_search = false;

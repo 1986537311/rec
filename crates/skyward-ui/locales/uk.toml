@@ -626,6 +626,7 @@ mount = "Монтування"
 wipe = "Очищення даних"
 relabel = "Виправлення контекстів SELinux"
 filesystems = "Файлові системи"
+wallpaper = "Шпалери"
 tools = "Офлайн-інструменти"
 
 [home]
@@ -1004,6 +1005,7 @@ skyward_update = "onovlennia versiia vypusk"
 specs = "kharakterystyky parametry"
 license = "litsenziia litsenzii"
 fonts = "shryft shryfty"
+wallpaper = "shpalery wallpaper fon zobrazhennia"
 tools = "tools instrumenty taymer sekundomer"
 
 [backup]
@@ -1713,3 +1715,11 @@ running = "Триває"
 paused = "Призупинено"
 finished = "Час вийшов"
 note = "Секундомір і таймер продовжують іти, поки відкриті інші сторінки."
+
+[wallpaper]
+folder = "Помістіть зображення JPEG або PNG у /sdcard/Skyward/wallpaper і виберіть одне тут."
+none = "Зображень JPEG або PNG не знайдено."
+need_decrypt = "Внутрішнє сховище не відкрите; спершу розшифруйте дані."
+restore = "Відновити типові шпалери"
+reload = "Прочитати теку знову"
+failed = "Шпалери не застосовано: {why}"

@@ -349,6 +349,14 @@ fn list(app: &mut App, folder: String) -> Result<()> {
     Ok(())
 }
 
+/// Read the wallpaper folder in internal storage for the wallpaper page,
+/// a fresh listing or why it could not be read.
+fn list_wallpapers(app: &mut App) -> Result<()> {
+    let files = read_folder(Path::new(skyward_ui::wallpaper::SOURCE)).map_err(|e| format!("{e:#}"));
+    app.set_wallpapers(files, unix_now()?);
+    Ok(())
+}
+
 /// Read a folder of `place` to choose a file to install in, as it is now;
 /// `folder` is its path from the place's top.
 fn list_place(app: &mut App, place: Place, folder: String) -> Result<()> {
@@ -1553,6 +1561,10 @@ impl<'a> Pages<'a> {
             }
         };
         app.take_settings(kept.held(), named);
+        match crate::wallpaper_store::load((w, h)) {
+            Ok(image) => app.state.wallpaper = image,
+            Err(e) => skyward_sys::kmsg(&format!("the wallpaper was not read: {e:#}"))?,
+        }
         for what in missing {
             app.started_without(what);
         }
@@ -3614,6 +3626,12 @@ impl Pages<'_> {
                 }
             }
             Effect::ReadDir(folder) => list(&mut self.app, folder)?,
+            Effect::ReadWallpapers => list_wallpapers(&mut self.app)?,
+            Effect::SetWallpaper(source) => {
+                let (w, h) = self.surface.size();
+                let result = crate::wallpaper_store::apply(source.as_deref().map(Path::new), (w, h)).map_err(|e| format!("{e:#}"));
+                self.app.wallpaper_applied(result, now);
+            }
             Effect::ReadPlace(place, folder) => list_place(&mut self.app, place, folder)?,
             Effect::ReadKoPlace(place, folder) => list_ko_place(&mut self.app, place, folder)?,
             Effect::Paste { op, paths, into, clash } => self.paste(op, paths, into, clash, now)?,

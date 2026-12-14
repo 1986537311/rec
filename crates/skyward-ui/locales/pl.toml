@@ -626,6 +626,7 @@ mount = "Montowanie"
 wipe = "Czyszczenie danych"
 relabel = "Konteksty SELinux"
 filesystems = "Systemy plików"
+wallpaper = "Tapeta"
 tools = "Narzędzia offline"
 
 [home]
@@ -1004,6 +1005,7 @@ skyward_update = "aktualizacja wydanie pobierz"
 specs = "wszystkie parametry specyfikacja"
 license = "licencje licencja"
 fonts = "czcionki czcionka interfejsu"
+wallpaper = "tapeta wallpaper tlo obraz"
 tools = "narzedzia tools stoper minutnik odliczanie"
 
 [backup]
@@ -1713,3 +1715,11 @@ running = "Działa"
 paused = "Wstrzymane"
 finished = "Czas minął"
 note = "Stoper i odliczanie działają dalej, gdy wyświetlane są inne strony."
+
+[wallpaper]
+folder = "Umieść obrazy JPEG lub PNG w /sdcard/Skyward/wallpaper i wybierz jeden tutaj."
+none = "Nie znaleziono obrazów JPEG ani PNG."
+need_decrypt = "Pamięć wewnętrzna nie jest otwarta; najpierw odszyfruj dane."
+restore = "Przywróć domyślne tło"
+reload = "Odczytaj folder ponownie"
+failed = "Nie zastosowano tapety: {why}"

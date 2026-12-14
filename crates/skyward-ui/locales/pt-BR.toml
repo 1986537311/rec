@@ -621,6 +621,7 @@ mount = "Montar"
 wipe = "Limpar dados"
 relabel = "Corrigir contextos SELinux"
 filesystems = "Sistemas de arquivos"
+wallpaper = "Papel de parede"
 tools = "Ferramentas offline"
 
 [home]
@@ -995,6 +996,7 @@ skyward_update = "atualizar atualizacao versao baixar"
 specs = "especificacoes detalhes hardware"
 license = "licenca licencas codigo aberto"
 fonts = "fonte fontes tipografia"
+wallpaper = "papel parede wallpaper imagem"
 tools = "ferramentas tools cronometro temporizador contagem regressiva"
 
 [backup]
@@ -1699,3 +1701,11 @@ running = "Em andamento"
 paused = "Pausado"
 finished = "Tempo esgotado"
 note = "O cronômetro e a contagem regressiva continuam correndo enquanto outras páginas aparecem."
+
+[wallpaper]
+folder = "Coloque imagens JPEG ou PNG em /sdcard/Skyward/wallpaper e escolha uma aqui."
+none = "Nenhuma imagem JPEG ou PNG encontrada."
+need_decrypt = "O armazenamento interno não está aberto; descriptografe os dados primeiro."
+restore = "Restaurar papel de parede padrão"
+reload = "Ler a pasta novamente"
+failed = "O papel de parede não foi aplicado: {why}"

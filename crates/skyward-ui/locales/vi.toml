@@ -616,6 +616,7 @@ mount = "Gắn kết"
 wipe = "Xóa dữ liệu"
 relabel = "Sửa ngữ cảnh SELinux"
 filesystems = "Hệ thống tệp"
+wallpaper = "Hình nền"
 tools = "Công cụ ngoại tuyến"
 
 [home]
@@ -986,6 +987,7 @@ skyward_update = "capnhat cap nhat nangcap taixuong"
 specs = "thongso thong so tatca"
 license = "giayphep giay phep nguonmo"
 fonts = "phongchu phong chu"
+wallpaper = "hinh nen wallpaper anh"
 tools = "cong cu tools dong ho bam gio dem nguoc"
 
 [backup]
@@ -1685,3 +1687,11 @@ running = "Đang chạy"
 paused = "Đã tạm dừng"
 finished = "Hết giờ"
 note = "Đồng hồ bấm giờ và đếm ngược vẫn chạy khi các trang khác đang hiển thị."
+
+[wallpaper]
+folder = "Đặt ảnh JPEG hoặc PNG vào /sdcard/Skyward/wallpaper rồi chọn một ảnh tại đây."
+none = "Không tìm thấy ảnh JPEG hoặc PNG."
+need_decrypt = "Bộ nhớ trong chưa mở; hãy giải mã dữ liệu trước."
+restore = "Khôi phục hình nền mặc định"
+reload = "Đọc lại thư mục"
+failed = "Hình nền chưa được áp dụng: {why}"

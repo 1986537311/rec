@@ -616,6 +616,7 @@ mount = "Bağla"
 wipe = "Verileri temizle"
 relabel = "SELinux bağlamlarını düzelt"
 filesystems = "Dosya sistemleri"
+wallpaper = "Duvar kağıdı"
 tools = "Çevrimdışı araçlar"
 
 [home]
@@ -986,6 +987,7 @@ skyward_update = "guncelleme guncelle yukselt surum indir"
 specs = "ozellikler donanim bilgi"
 license = "lisans acik kaynak"
 fonts = "yazi tipi arayuz"
+wallpaper = "duvar kagidi wallpaper arka plan resim"
 tools = "araclar tool tools kronometre sayac geri sayim"
 
 [backup]
@@ -1685,3 +1687,11 @@ running = "Çalışıyor"
 paused = "Duraklatıldı"
 finished = "Süre doldu"
 note = "Kronometre ve geri sayım, başka sayfalar açıkken de süreyi işler."
+
+[wallpaper]
+folder = "JPEG veya PNG resimleri /sdcard/Skyward/wallpaper klasörüne koyun ve buradan birini seçin."
+none = "JPEG veya PNG resim bulunamadı."
+need_decrypt = "Dahili depolama açık değil; önce veriyi şifresini çözün."
+restore = "Varsayılan duvar kağıdını geri yükle"
+reload = "Klasörü yeniden oku"
+failed = "Duvar kağıdı uygulanamadı: {why}"

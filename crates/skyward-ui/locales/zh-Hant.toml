@@ -611,6 +611,7 @@ mount = "掛載"
 wipe = "清除資料"
 relabel = "修復 SELinux 上下文"
 filesystems = "檔案系統"
+wallpaper = "桌布"
 tools = "離線小工具"
 
 [home]
@@ -977,6 +978,7 @@ skyward_update = "skywardgengxin skywardgx shengji xiazai"
 specs = "quanbucanshuyuxinxi qbcsyxx canshu"
 license = "kaiyuanxuke kyxk"
 fonts = "jiemianziti jmzt ziti dengkuan"
+wallpaper = "bizhi bz zhuobu zb biying beijing"
 tools = "lixianxiaogongju lxxgj xiaogongju xgj miaobiao mb daoijishi djs jishiqi jsq"
 
 [backup]
@@ -1671,3 +1673,11 @@ running = "執行中"
 paused = "已暫停"
 finished = "時間到"
 note = "秒錶和倒數計時在切換到其他頁面時仍會繼續計時。"
+
+[wallpaper]
+folder = "把 JPEG 或 PNG 圖片放進 /sdcard/Skyward/wallpaper，然後在這裡選擇一張。"
+none = "找不到 JPEG 或 PNG 圖片。"
+need_decrypt = "內部儲存空間尚未開啟，請先解密 data。"
+restore = "恢復預設桌布"
+reload = "重新讀取資料夾"
+failed = "桌布未套用：{why}"

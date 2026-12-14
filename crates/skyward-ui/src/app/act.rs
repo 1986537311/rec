@@ -37,6 +37,9 @@ impl App {
                 if s == Screen::Tools {
                     self.state.tool_now = now;
                 }
+                if s == Screen::Wallpaper {
+                    self.state.wallpaper_notice = None;
+                }
                 if s == Screen::Avb {
                     self.state.avb = None;
                     self.state.avb_notice = None;
@@ -1053,6 +1056,27 @@ impl App {
                 self.row_art = None;
                 self.refresh();
             }
+            Action::WallpaperSet(i) => {
+                let path = if self.state.data.storage_open()
+                    && let Ok(entries) = &self.state.wallpaper_folder.entries
+                    && let Some(entry) = entries.get(i)
+                    && matches!(entry.kind, FileKind::File)
+                    && crate::wallpaper::image_name(&entry.name)
+                {
+                    Some(std::path::Path::new(crate::wallpaper::SOURCE).join(&entry.name).to_string_lossy().into_owned())
+                } else {
+                    None
+                };
+                if let Some(path) = path {
+                    self.state.wallpaper_notice = None;
+                    return vec![Effect::SetWallpaper(Some(path))];
+                }
+            }
+            Action::WallpaperClear => {
+                self.state.wallpaper_notice = None;
+                return vec![Effect::SetWallpaper(None)];
+            }
+            Action::WallpaperReload => return vec![Effect::ReadWallpapers],
             Action::Unavailable(text) => self.say(text, now),
         }
         Vec::new()

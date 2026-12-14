@@ -268,6 +268,9 @@ pub enum Screen {
     /// The offline tools: a stopwatch and a countdown that keep time while
     /// other pages show.
     Tools,
+    /// The wallpaper page: the pictures in internal storage's wallpaper
+    /// folder, and restoring the default background.
+    Wallpaper,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -593,6 +596,13 @@ pub enum Action {
     InstallPackage,
     /// A control of the offline tools page.
     Tool(Tool),
+    /// Set the wallpaper to the picture at this place in the wallpaper
+    /// folder.
+    WallpaperSet(usize),
+    /// Restore the default wallpaper.
+    WallpaperClear,
+    /// Read the wallpaper folder again.
+    WallpaperReload,
     /// A control whose work is not wired up yet; touching it says so.
     Unavailable(&'static str),
 }
@@ -741,6 +751,13 @@ pub enum Effect {
     Unmount(String),
     /// List the folder at this path for the file manager.
     ReadDir(String),
+    /// List the wallpaper pictures in internal storage's wallpaper folder,
+    /// telling them with [`App::set_wallpapers`].
+    ReadWallpapers,
+    /// Set the wallpaper to this picture's path, or restore the default
+    /// background with none; how it went comes back with
+    /// [`App::wallpaper_applied`].
+    SetWallpaper(Option<String>),
     /// List the folder at this path from the top of a place, to choose a
     /// file to install in, telling what it holds with [`App::set_place`].
     ReadPlace(Place, String),
@@ -1623,6 +1640,9 @@ pub struct App {
     /// How the page showed on the last frame, while it can be drawn so
     /// again: until it is rendered anew.
     shown: Option<View>,
+    /// The wallpaper prepared for the panel's size and the theme showing,
+    /// kept between frames.
+    wallpaper_backdrop: Option<crate::wallpaper::Backdrop>,
     /// A page sliding in over the page left, or off over the page gone
     /// back to.
     turn: Option<Turn>,
@@ -1718,6 +1738,7 @@ impl App {
             row_press: None,
             row_art: None,
             shown: None,
+            wallpaper_backdrop: None,
             turn: None,
             layer: None,
             stale: Vec::new(),

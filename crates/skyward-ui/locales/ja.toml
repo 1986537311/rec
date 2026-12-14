@@ -611,6 +611,7 @@ mount = "マウント"
 wipe = "データを消去"
 relabel = "SELinux コンテキストを修復"
 filesystems = "ファイルシステム"
+wallpaper = "壁紙"
 tools = "オフラインツール"
 
 [home]
@@ -977,6 +978,7 @@ skyward_update = "skywardappudeto appudeto koushin saishin"
 specs = "shiyou supekku subetenoshiyou"
 license = "raisensu opunsosu"
 fonts = "fonto shotai toufuku"
+wallpaper = "kabegami wallpaper haikei gazou"
 tools = "tools offline tool stopwatch timer countdown"
 
 [backup]
@@ -1671,3 +1673,11 @@ running = "計測中"
 paused = "一時停止中"
 finished = "時間切れ"
 note = "ストップウォッチとカウントダウンは別のページを表示している間も進みます。"
+
+[wallpaper]
+folder = "JPEG または PNG 画像を /sdcard/Skyward/wallpaper に置き、ここで選んでください。"
+none = "JPEG または PNG 画像が見つかりません。"
+need_decrypt = "内部ストレージが開いていません。先にデータを復号してください。"
+restore = "既定の壁紙に戻す"
+reload = "フォルダーを読み直す"
+failed = "壁紙を適用できませんでした：{why}"

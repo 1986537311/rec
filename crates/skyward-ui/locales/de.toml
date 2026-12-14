@@ -616,6 +616,7 @@ mount = "Einhängen"
 wipe = "Daten löschen"
 relabel = "SELinux-Kontexte reparieren"
 filesystems = "Dateisysteme"
+wallpaper = "Hintergrundbild"
 tools = "Offline-Werkzeuge"
 
 [home]
@@ -986,6 +987,7 @@ skyward_update = "aktualisieren aktualisierung herunterladen"
 specs = "spezifikationen prozessor akku speicher"
 license = "lizenz lizenzen quelloffen"
 fonts = "schrift schriftart schriftarten"
+wallpaper = "hintergrundbild wallpaper bild"
 tools = "werkzeuge tools stoppuhr timer countdown"
 
 [backup]
@@ -1685,3 +1687,11 @@ running = "Läuft"
 paused = "Pausiert"
 finished = "Zeit abgelaufen"
 note = "Stoppuhr und Countdown laufen weiter, während andere Seiten angezeigt werden."
+
+[wallpaper]
+folder = "Lege JPEG- oder PNG-Bilder in /sdcard/Skyward/wallpaper ab und wähle hier eines aus."
+none = "Keine JPEG- oder PNG-Bilder gefunden."
+need_decrypt = "Der interne Speicher ist nicht geöffnet; entschlüssele zuerst die Daten."
+restore = "Standardhintergrund wiederherstellen"
+reload = "Ordner erneut lesen"
+failed = "Das Hintergrundbild wurde nicht angewendet: {why}"

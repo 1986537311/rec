@@ -275,6 +275,10 @@ impl App {
                 sp.compose_split(out, &detail, self.corners, now);
                 sp.detail_canvas = detail;
             }
+            let still = self.turn.is_none() && self.split.as_ref().is_none_or(|sp| sp.turn.is_none());
+            if still {
+                self.paint_wallpaper(out);
+            }
             let full_t = self.full_theme();
             self.draw_back_cue(out, &full_t, now);
             widgets::status_bar(out, &full_t, f, &self.bar(clock, info), full_t.pal.status);
@@ -304,6 +308,9 @@ impl App {
             }
         }
         self.compose_detail(out, f, info, now);
+        if self.turn.is_none() {
+            self.paint_wallpaper(out);
+        }
         let t = self.theme();
         self.draw_back_cue(out, &t, now);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status);
@@ -832,6 +839,30 @@ impl App {
         self.toast = Some((text.to_string(), now + TOAST_MS));
         self.dirty = true;
     }
+
+    /// The runtime tried to set the wallpaper to the picture chosen, or
+    /// restore the default background: the pages show it, or why it was
+    /// not applied.
+    pub fn wallpaper_applied(&mut self, result: Result<Option<crate::wallpaper::Wallpaper>, String>, now: u64) {
+        match result {
+            Ok(image) => {
+                self.state.wallpaper = image;
+                self.state.wallpaper_notice = None;
+                self.wallpaper_backdrop = None;
+            }
+            Err(why) => self.state.wallpaper_notice = Some(why),
+        }
+        self.wake(now);
+        self.refresh();
+    }
+
+    /// Draw the chosen wallpaper under the page colour on the composed
+    /// screen, leaving cards, text and overlays as they are.
+    fn paint_wallpaper(&mut self, out: &mut Canvas) {
+        let Some(wallpaper) = self.state.wallpaper.clone() else { return };
+        let bg = self.frame.as_ref().map_or_else(|| self.theme().pal.bg, |frame| frame.bg);
+        wallpaper.paint_background_cached(&mut self.wallpaper_backdrop, out, bg, self.state.dark);
+    }
 }
 
 #[cfg(test)]
@@ -862,6 +893,7 @@ mod tests {
             Screen::Restore,
             Screen::Advanced,
             Screen::Tools,
+            Screen::Wallpaper,
             Screen::Files,
             Screen::Terminal,
             Screen::Language,

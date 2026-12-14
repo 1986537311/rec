@@ -89,6 +89,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::BackupJob => backup_job(cx),
         Screen::Advanced => advanced(cx),
         Screen::Tools => tools(cx),
+        Screen::Wallpaper => wallpaper(cx),
         Screen::Root => root(cx),
         Screen::KernelSu => kernel_su(cx),
         Screen::KernelSuKmi => kernel_su_kmi(cx),
@@ -497,8 +498,9 @@ pub fn settings(cx: &Ctx) -> Frame {
     let general = widgets::list(&mut c, t, f, y, &[
         Row::new(l.pick(texts::page::LANGUAGE)).icon(BLUE, Icon::Globe).trail(Trail::Value(l.name())),
         Row::new(l.pick(texts::page::TIME_ZONE)).icon(ORANGE, Icon::Clock).trail(Trail::Value(s.zone_name())),
+        Row::new(l.pick(texts::page::WALLPAPER)).icon(PURPLE, Icon::Layers),
     ]);
-    out.extend(hits(&general.rows, &[Action::Open(Screen::Language), Action::Open(Screen::TimeZone)]));
+    out.extend(hits(&general.rows, &[Action::Open(Screen::Language), Action::Open(Screen::TimeZone), Action::Open(Screen::Wallpaper)]));
     y = widgets::section(&mut c, t, f, general.bottom, "USB");
     let serve_note = if !s.file_serve {
         None
@@ -2601,6 +2603,49 @@ pub fn tools(cx: &Ctx) -> Frame {
     ));
     let bottom = widgets::footnote(&mut c, t, f, count_controls.bottom, l.pick(texts::tools::NOTE));
     Frame::new(t, fit(c, t, bottom), out, l.pick(texts::page::TOOLS), top)
+}
+
+/// The wallpaper page: the JPEG and PNG pictures in internal storage's
+/// wallpaper folder, to pick one, and restoring the default background.
+pub fn wallpaper(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let mut rows = Vec::new();
+    let mut acts = Vec::new();
+    if !s.data.storage_open() {
+        rows.push(Row::new(l.pick(texts::wallpaper::NEED_DECRYPT)).icon(ORANGE, Icon::Lock).trail(Trail::Arrow));
+        acts.push(Action::Open(Screen::Decrypt));
+    } else {
+        match &s.wallpaper_folder.entries {
+            Ok(entries) if entries.is_empty() => {
+                rows.push(Row::new(l.pick(texts::wallpaper::NONE)).trail(Trail::None));
+                acts.push(Action::Nothing);
+            }
+            Ok(entries) => {
+                for (i, entry) in entries.iter().enumerate() {
+                    rows.push(Row::new(&entry.name).trail(Trail::None));
+                    acts.push(Action::WallpaperSet(i));
+                }
+            }
+            Err(why) => {
+                rows.push(Row::new(l.pick(texts::files::UNREADABLE)).subtitle(why).trail(Trail::None));
+                acts.push(Action::WallpaperReload);
+            }
+        }
+        rows.push(Row::new(l.pick(texts::wallpaper::RESTORE)).icon(SLATE, Icon::Restore).trail(Trail::None));
+        acts.push(Action::WallpaperClear);
+    }
+    let list = widgets::list(&mut c, t, f, top, &rows);
+    out.extend(hits(&list.rows, &acts));
+    let mut y = list.bottom;
+    if let Some(why) = &s.wallpaper_notice {
+        let said = texts::wallpaper::failed(l, why);
+        y = widgets::footnote(&mut c, t, f, y, &said);
+    }
+    let y = widgets::footnote(&mut c, t, f, y, l.pick(texts::wallpaper::FOLDER));
+    Frame::new(t, fit(c, t, y), out, l.pick(texts::page::WALLPAPER), top)
 }
 
 /// The vbmeta flags of the slot: dm-verity, the bootloader's verification,

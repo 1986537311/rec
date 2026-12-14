@@ -621,6 +621,7 @@ mount = "Montar"
 wipe = "Borrar datos"
 relabel = "Corregir contextos SELinux"
 filesystems = "Sistemas de archivos"
+wallpaper = "Fondo de pantalla"
 tools = "Herramientas sin conexión"
 
 [home]
@@ -995,6 +996,7 @@ skyward_update = "actualizar actualizacion nueva descargar"
 specs = "especificaciones caracteristicas bateria procesador"
 license = "licencia licencias codigo abierto"
 fonts = "fuente fuentes tipografia letra"
+wallpaper = "fondo pantalla wallpaper imagen"
 tools = "herramientas tools cronometro temporizador cuenta atras"
 
 [backup]
@@ -1699,3 +1701,11 @@ running = "En marcha"
 paused = "En pausa"
 finished = "Se acabó el tiempo"
 note = "El cronómetro y la cuenta atrás siguen contando mientras se muestran otras páginas."
+
+[wallpaper]
+folder = "Coloca imágenes JPEG o PNG en /sdcard/Skyward/wallpaper y elige una aquí."
+none = "No se encontraron imágenes JPEG o PNG."
+need_decrypt = "El almacenamiento interno está cerrado; descifra los datos primero."
+restore = "Restaurar el fondo predeterminado"
+reload = "Volver a leer la carpeta"
+failed = "No se aplicó el fondo de pantalla: {why}"
