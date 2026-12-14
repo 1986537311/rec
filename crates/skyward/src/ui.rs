@@ -349,14 +349,6 @@ fn list(app: &mut App, folder: String) -> Result<()> {
     Ok(())
 }
 
-/// Read the wallpaper folder in internal storage for the wallpaper page,
-/// a fresh listing or why it could not be read.
-fn list_wallpapers(app: &mut App) -> Result<()> {
-    let files = read_folder(Path::new(skyward_ui::wallpaper::SOURCE)).map_err(|e| format!("{e:#}"));
-    app.set_wallpapers(files, unix_now()?);
-    Ok(())
-}
-
 /// Read a folder of `place` to choose a file to install in, as it is now;
 /// `folder` is its path from the place's top.
 fn list_place(app: &mut App, place: Place, folder: String) -> Result<()> {
