@@ -617,7 +617,6 @@ wipe = "Xóa dữ liệu"
 relabel = "Sửa ngữ cảnh SELinux"
 filesystems = "Hệ thống tệp"
 usb_backup = "Sao lưu ra USB"
-wallpaper = "Hình nền"
 tools = "Công cụ ngoại tuyến"
 
 [home]
@@ -988,7 +987,6 @@ skyward_update = "capnhat cap nhat nangcap taixuong"
 specs = "thongso thong so tatca"
 license = "giayphep giay phep nguonmo"
 fonts = "phongchu phong chu"
-wallpaper = "hinh nen wallpaper anh"
 tools = "cong cu tools dong ho bam gio dem nguoc"
 
 [backup]

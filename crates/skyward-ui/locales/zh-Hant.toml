@@ -612,7 +612,6 @@ wipe = "清除資料"
 relabel = "修復 SELinux 上下文"
 filesystems = "檔案系統"
 usb_backup = "備份到 USB"
-wallpaper = "桌布"
 tools = "離線小工具"
 
 [home]
@@ -979,7 +978,6 @@ skyward_update = "skywardgengxin skywardgx shengji xiazai"
 specs = "quanbucanshuyuxinxi qbcsyxx canshu"
 license = "kaiyuanxuke kyxk"
 fonts = "jiemianziti jmzt ziti dengkuan"
-wallpaper = "bizhi bz zhuobu zb biying beijing"
 tools = "lixianxiaogongju lxxgj xiaogongju xgj miaobiao mb daoijishi djs jishiqi jsq"
 
 [backup]

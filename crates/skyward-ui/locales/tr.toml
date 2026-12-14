@@ -617,7 +617,6 @@ wipe = "Verileri temizle"
 relabel = "SELinux bağlamlarını düzelt"
 filesystems = "Dosya sistemleri"
 usb_backup = "USB’ye yedekle"
-wallpaper = "Duvar kağıdı"
 tools = "Çevrimdışı araçlar"
 
 [home]
@@ -988,7 +987,6 @@ skyward_update = "guncelleme guncelle yukselt surum indir"
 specs = "ozellikler donanim bilgi"
 license = "lisans acik kaynak"
 fonts = "yazi tipi arayuz"
-wallpaper = "duvar kagidi wallpaper arka plan resim"
 tools = "araclar tool tools kronometre sayac geri sayim"
 
 [backup]

@@ -612,7 +612,6 @@ wipe = "Hapus data"
 relabel = "Perbaiki konteks SELinux"
 filesystems = "Sistem file"
 usb_backup = "Cadangkan ke USB"
-wallpaper = "Wallpaper"
 tools = "Alat offline"
 
 [home]
@@ -979,7 +978,6 @@ skyward_update = "pembaruan perbarui versi rilis unduh"
 specs = "spesifikasi spek semua"
 license = "lisensi sumber terbuka"
 fonts = "huruf antarmuka tampilan"
-wallpaper = "wallpaper latar belakang gambar"
 tools = "alat tools stopwatch timer hitung mundur"
 
 [backup]

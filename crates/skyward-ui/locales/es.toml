@@ -622,7 +622,6 @@ wipe = "Borrar datos"
 relabel = "Corregir contextos SELinux"
 filesystems = "Sistemas de archivos"
 usb_backup = "Copia de seguridad en USB"
-wallpaper = "Fondo de pantalla"
 tools = "Herramientas sin conexión"
 
 [home]
@@ -997,7 +996,6 @@ skyward_update = "actualizar actualizacion nueva descargar"
 specs = "especificaciones caracteristicas bateria procesador"
 license = "licencia licencias codigo abierto"
 fonts = "fuente fuentes tipografia letra"
-wallpaper = "fondo pantalla wallpaper imagen"
 tools = "herramientas tools cronometro temporizador cuenta atras"
 
 [backup]

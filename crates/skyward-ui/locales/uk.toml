@@ -627,7 +627,6 @@ wipe = "Очищення даних"
 relabel = "Виправлення контекстів SELinux"
 filesystems = "Файлові системи"
 usb_backup = "Резервна копія на USB"
-wallpaper = "Шпалери"
 tools = "Офлайн-інструменти"
 
 [home]
@@ -1006,7 +1005,6 @@ skyward_update = "onovlennia versiia vypusk"
 specs = "kharakterystyky parametry"
 license = "litsenziia litsenzii"
 fonts = "shryft shryfty"
-wallpaper = "shpalery wallpaper fon zobrazhennia"
 tools = "tools instrumenty taymer sekundomer"
 
 [backup]

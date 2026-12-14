@@ -704,7 +704,6 @@ wipe = "Wipe data"
 relabel = "Fix SELinux contexts"
 filesystems = "Filesystems"
 usb_backup = "Back up to USB"
-wallpaper = "Wallpaper"
 tools = "Offline tools"
 
 [home]
@@ -1139,7 +1138,6 @@ skyward_update = "update upgrade release github"
 specs = "specs"
 license = "license agpl"
 fonts = "font misans kirkmono"
-wallpaper = "wallpaper background picture image"
 tools = "tools offline tool stopwatch timer countdown"
 
 # The backup page: what to take, where it goes, and how.

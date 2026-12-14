@@ -627,7 +627,6 @@ wipe = "Czyszczenie danych"
 relabel = "Konteksty SELinux"
 filesystems = "Systemy plików"
 usb_backup = "Kopia zapasowa na USB"
-wallpaper = "Tapeta"
 tools = "Narzędzia offline"
 
 [home]
@@ -1006,7 +1005,6 @@ skyward_update = "aktualizacja wydanie pobierz"
 specs = "wszystkie parametry specyfikacja"
 license = "licencje licencja"
 fonts = "czcionki czcionka interfejsu"
-wallpaper = "tapeta wallpaper tlo obraz"
 tools = "narzedzia tools stoper minutnik odliczanie"
 
 [backup]

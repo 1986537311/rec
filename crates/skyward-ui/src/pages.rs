@@ -4118,7 +4118,7 @@ pub fn files(cx: &Ctx) -> Frame {
         ];
         let (canvas, rects) = widgets::dock_bar(t, f, files::page(t), None, &buttons);
         let dock = Some(Dock { canvas, hits: hits(&rects, &[Action::CancelWallpaperDirectory, Action::UseWallpaperDirectory]) });
-        return Frame { dock, ..listing(cx, &s.files, root, None, none, Action::OpenEntry, l.pick(texts::appearance::CHOOSER_TITLE).into()) };
+        return Frame { dock, ..listing(cx, &s.files, root, None, none, Action::OpenEntry, l.pick(texts::appearance::CHOOSER_TITLE).into(), 0) };
     }
     // With its entries ticked, the folder counts them in its title, its
     // round button ticks them all, and the bar held at the bottom copies,

@@ -490,6 +490,7 @@ impl App {
         match which {
             Slider::Brightness => self.state.brightness = brightness_at(level),
             Slider::Vibration => self.state.vibration = level,
+            Slider::WallpaperOverlay | Slider::WallpaperCard | Slider::WallpaperBlur => {}
         }
         if let Some(fr) = self.frame.as_mut() {
             fr.canvas.fill_rect(track.x, track.y, track.w, track.h, t.pal.card);

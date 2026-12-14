@@ -612,7 +612,6 @@ wipe = "データを消去"
 relabel = "SELinux コンテキストを修復"
 filesystems = "ファイルシステム"
 usb_backup = "USB にバックアップ"
-wallpaper = "壁紙"
 tools = "オフラインツール"
 
 [home]
@@ -979,7 +978,6 @@ skyward_update = "skywardappudeto appudeto koushin saishin"
 specs = "shiyou supekku subetenoshiyou"
 license = "raisensu opunsosu"
 fonts = "fonto shotai toufuku"
-wallpaper = "kabegami wallpaper haikei gazou"
 tools = "tools offline tool stopwatch timer countdown"
 
 [backup]

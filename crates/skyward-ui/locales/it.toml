@@ -622,7 +622,6 @@ wipe = "Cancella dati"
 relabel = "Correggi contesti SELinux"
 filesystems = "File system"
 usb_backup = "Backup su USB"
-wallpaper = "Sfondo"
 tools = "Strumenti offline"
 
 [home]
@@ -997,7 +996,6 @@ skyward_update = "aggiornamento aggiorna versione scarica"
 specs = "specifiche caratteristiche processore batteria"
 license = "licenza licenze codice aperto"
 fonts = "carattere caratteri tipo"
-wallpaper = "sfondo wallpaper immagine"
 tools = "strumenti tools cronometro timer conto alla rovescia"
 
 [backup]

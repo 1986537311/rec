@@ -617,7 +617,6 @@ wipe = "Daten löschen"
 relabel = "SELinux-Kontexte reparieren"
 filesystems = "Dateisysteme"
 usb_backup = "Auf USB sichern"
-wallpaper = "Hintergrundbild"
 tools = "Offline-Werkzeuge"
 
 [home]
@@ -988,7 +987,6 @@ skyward_update = "aktualisieren aktualisierung herunterladen"
 specs = "spezifikationen prozessor akku speicher"
 license = "lizenz lizenzen quelloffen"
 fonts = "schrift schriftart schriftarten"
-wallpaper = "hintergrundbild wallpaper bild"
 tools = "werkzeuge tools stoppuhr timer countdown"
 
 [backup]

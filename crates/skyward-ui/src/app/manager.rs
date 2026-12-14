@@ -550,14 +550,7 @@ impl App {
         self.refresh();
     }
 
-    /// The runtime listed internal storage's wallpaper folder at `listed`,
-    /// in Unix seconds, or could not: it becomes the folder the wallpaper
-    /// page lists, holding only JPEG and PNG pictures.
-    pub fn set_wallpapers(&mut self, files: Result<Vec<FileRow>, String>, listed: i64) {
-        let files = files.map(|entries| {
-            entries
-                .into_iter()
-                .filter(|e| matches!(e.kind, FileKind::File) && crate::wallpaper::image_name(&e.name))
+kind, FileKind::File) && crate::wallpaper::image_name(&e.name))
                 .collect()
         });
         self.show_folder(Screen::Wallpaper, crate::wallpaper::SOURCE.to_string(), files, listed);
