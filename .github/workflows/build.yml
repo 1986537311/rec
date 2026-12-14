@@ -24,6 +24,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  DEVICES: myron nezha pudding pandora popsicle byron songyuan
 
 jobs:
   # A release goes by its tag to whoever downloads it, and a build by the
@@ -101,7 +102,7 @@ jobs:
             test -f "devices/$DEVICE.toml"
             echo "devices=$(jq -nc --arg device "$DEVICE" '[$device]')" >> "$GITHUB_OUTPUT"
           else
-            echo "devices=$(basename -s .toml devices/myron.toml | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+            echo "devices=$(printf '%s\n' $DEVICES | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
           fi
 
   recovery:
@@ -110,6 +111,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         device: ${{ fromJSON(needs.devices.outputs.devices) }}
     steps:
@@ -196,8 +198,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           zips=()
-          for config in devices/myron.toml; do
-            device=$(basename "$config" .toml)
+          for device in $DEVICES; do
+            config="devices/$device.toml"
             model=$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["device"]["model"])' "$config")
             zip=$(ls images/skyward-"$GITHUB_REF_NAME"-"$device"-*.zip)
             zips+=("$zip#$model ($device)")

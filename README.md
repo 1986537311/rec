@@ -108,7 +108,7 @@ waits to be merged, super and the logical partitions in it are not flashed.
 
 | Device | Codename | Tested system version |
 | --- | --- | --- |
-| Xiaomi 17 Ultra | `nezha` | OS4.0.4.0.XPACNXM (Android 17) |
+| Xiaomi 17 Ultra | `nezha` | OS4.0.9.0.XPACNXM (Android 17) |
 | Xiaomi 13 Ultra | `ishtar` | OS3.0.308.0.WMACNXM (Android 16) |
 | REDMI K60 Pro | `socrates` | OS4.0.0.24.XMKCNXM (Android 17) |
 | Xiaomi 15 Pro | `haotian` | OS3.0.309.0.WOBCNXM (Android 16) |
@@ -131,17 +131,17 @@ not been verified.
 | 🚧 Xiaomi 14 Ultra | `aurora` | OS3.0.308.0.WNACNXM (Android 16) |
 | 🚧 Xiaomi 15 | `dada` | OS4.0.4.0.XOCCNXM (Android 17) |
 | 🚧 Xiaomi 15 Ultra | `xuanyuan` | OS3.0.314.0.WOACNXM (Android 16) |
-| 🚧 Xiaomi 17 | `pudding` | OS4.0.4.0.XPCCNXM (Android 17) |
-| 🚧 Xiaomi 17 Pro | `pandora` | OS4.0.4.0.XBLCNXM (Android 17) |
-| 🚧 Xiaomi 17 Pro Max | `popsicle` | OS4.0.4.0.XPBCNXM (Android 17) |
-| 🚧 Xiaomi 17 Max | `byron` | OS3.0.310.0.WAFCNXM (Android 16) |
+| 🚧 Xiaomi 17 | `pudding` | OS4.0.8.0.XPCCNXM (Android 17) |
+| 🚧 Xiaomi 17 Pro | `pandora` | OS4.0.10.0.XBLCNXM (Android 17) |
+| 🚧 Xiaomi 17 Pro Max | `popsicle` | OS4.0.10.0.XPBCNXM (Android 17) |
+| 🚧 Xiaomi 17 Max | `byron` | OS4.0.5.0.XAFCNXM (Android 17) |
 | 🚧 REDMI K80 | `zorn` | OS3.0.309.0.WOKCNXM (Android 16) |
 | 🚧 REDMI K80 Pro | `miro` | OS3.0.305.0.WOMCNXM (Android 16) |
 | 🚧 REDMI K90 | `annibale` | OS3.0.307.0.WPKCNXM (Android 16) |
-| 🚧 REDMI K90 Pro Max | `myron` | OS4.0.4.0.XPMCNXM (Android 17) |
+| 🚧 REDMI K90 Pro Max | `myron` | OS4.0.8.0.XPMCNXM (Android 17) |
 | 🚧 REDMI K90 Ultra | `warsaw` | OS3.0.309.0.WHPCNXM (Android 16) |
 | 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM (Android 17) |
-| 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM (Android 17) |
+| 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.9.0.XGNCNXM (Android 17) |
 
 ## Installing Skyward
 
@@ -152,8 +152,8 @@ phone's model and codename, such as Xiaomi 17 Ultra (nezha). Check it against
 the slot the phone runs from, with the phone in fastboot mode:
 
 ```sh
-unzip skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.zip
-fastboot flash recovery skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.img
+unzip skyward-v0.6.1-nezha-OS4.0.9.0.XPACNXM.zip
+fastboot flash recovery skyward-v0.6.1-nezha-OS4.0.9.0.XPACNXM.img
 fastboot reboot recovery
 ```
 

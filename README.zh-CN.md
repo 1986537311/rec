@@ -88,7 +88,7 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 
 | 机型 | 代号 | 测试的系统版本 |
 | --- | --- | --- |
-| 小米 17 Ultra | `nezha` | OS4.0.4.0.XPACNXM（Android 17） |
+| 小米 17 Ultra | `nezha` | OS4.0.9.0.XPACNXM（Android 17） |
 | 小米 13 Ultra | `ishtar` | OS3.0.308.0.WMACNXM（Android 16） |
 | REDMI K60 Pro | `socrates` | OS4.0.0.24.XMKCNXM（Android 17） |
 | 小米 15 Pro | `haotian` | OS3.0.309.0.WOBCNXM（Android 16） |
@@ -106,25 +106,25 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 | 🚧 小米 14 Ultra | `aurora` | OS3.0.308.0.WNACNXM（Android 16） |
 | 🚧 小米 15 | `dada` | OS4.0.4.0.XOCCNXM（Android 17） |
 | 🚧 小米 15 Ultra | `xuanyuan` | OS3.0.314.0.WOACNXM（Android 16） |
-| 🚧 小米 17 | `pudding` | OS4.0.4.0.XPCCNXM（Android 17） |
-| 🚧 小米 17 Pro | `pandora` | OS4.0.4.0.XBLCNXM（Android 17） |
-| 🚧 小米 17 Pro Max | `popsicle` | OS4.0.4.0.XPBCNXM（Android 17） |
-| 🚧 小米 17 Max | `byron` | OS3.0.310.0.WAFCNXM（Android 16） |
+| 🚧 小米 17 | `pudding` | OS4.0.8.0.XPCCNXM（Android 17） |
+| 🚧 小米 17 Pro | `pandora` | OS4.0.10.0.XBLCNXM（Android 17） |
+| 🚧 小米 17 Pro Max | `popsicle` | OS4.0.10.0.XPBCNXM（Android 17） |
+| 🚧 小米 17 Max | `byron` | OS4.0.5.0.XAFCNXM（Android 17） |
 | 🚧 REDMI K80 | `zorn` | OS3.0.309.0.WOKCNXM（Android 16） |
 | 🚧 REDMI K80 Pro | `miro` | OS3.0.305.0.WOMCNXM（Android 16） |
 | 🚧 REDMI K90 | `annibale` | OS3.0.307.0.WPKCNXM（Android 16） |
-| 🚧 REDMI K90 Pro Max | `myron` | OS4.0.4.0.XPMCNXM（Android 17） |
+| 🚧 REDMI K90 Pro Max | `myron` | OS4.0.8.0.XPMCNXM（Android 17） |
 | 🚧 REDMI K90 Ultra | `warsaw` | OS3.0.309.0.WHPCNXM（Android 16） |
 | 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM（Android 17） |
-| 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM（Android 17） |
+| 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.9.0.XGNCNXM（Android 17） |
 
 ## 安装 Skyward
 
 Skyward 需要已解锁的 bootloader。从 [Releases](https://github.com/kirklin/skyward/releases) 下载对应机型的 zip，每个文件都标有机型和代号，例如 Xiaomi 17 Ultra (nezha)。使用 `SHA256SUMS` 核对并解压之后，在手机处于 fastboot 模式的时候，把其中的镜像刷入当前运行槽位的 recovery 分区：
 
 ```sh
-unzip skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.zip
-fastboot flash recovery skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.img
+unzip skyward-v0.6.1-nezha-OS4.0.9.0.XPACNXM.zip
+fastboot flash recovery skyward-v0.6.1-nezha-OS4.0.9.0.XPACNXM.img
 fastboot reboot recovery
 ```
 

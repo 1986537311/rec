@@ -79,9 +79,9 @@ server = "https://update.miui.com/updates/miotaV3.php"
 # whose full update package on the phone maker's own download server holds
 # the recovery partition the recovery is built on top of.
 [stock]
-version = "OS4.0.4.0.XPCCNXM"
-package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.4.0.XPCCNXM/pudding-ota_full-OS4.0.4.0.XPCCNXM-user-17.0-765add1abb.zip"
-recovery = "c9e8158ed7367fcded4f8175e3c8cd017688e4c40c11a2b620082008d27ae151"
+version = "OS4.0.8.0.XPCCNXM"
+package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.8.0.XPCCNXM/pudding-ota_full-OS4.0.8.0.XPCCNXM-user-17.0-bcf7cb3405.zip"
+recovery = "0000000000000000000000000000000000000000000000000000000000000000"
 
 # qcom-hv-haptics (qcom,hv-haptics in its dtbo), with the click made from
 # samples at the motor's resonant frequency as on the 17 Ultra. The
