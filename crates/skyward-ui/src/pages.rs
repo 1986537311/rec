@@ -2630,7 +2630,7 @@ pub fn wallpaper(cx: &Ctx) -> Frame {
                 }
             }
             Err(why) => {
-                rows.push(Row::new(l.pick(texts::files::UNREADABLE)).subtitle(why).trail(Trail::None));
+                rows.push(Row::new(l.pick(texts::wallpaper::RELOAD)).subtitle(why).trail(Trail::None));
                 acts.push(Action::WallpaperReload);
             }
         }
