@@ -320,6 +320,9 @@ mod tests {
 
         let (f, i) = (fonts(), info());
         let mut app = opened(Screen::Tools, &f, &i);
+        // The countdown outlasts the default screen timeout; keep the panel
+        // lit so the reset after it can be tapped.
+        app.state.screen_off = SCREEN_OFF.len() - 1;
         tap_at(&mut app, &f, &i, Action::Tool(Tool::CountdownShorter), 0);
         assert_eq!(app.state.countdown.preset(), COUNTDOWN_START - COUNTDOWN_STEP);
         tap_at(&mut app, &f, &i, Action::Tool(Tool::CountdownLonger), 0);
