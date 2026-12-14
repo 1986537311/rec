@@ -284,6 +284,7 @@ impl App {
             Event::Running => {
                 *install = Install::Scripting { stage: None, running: true };
                 self.state.script_output.clear();
+                self.follow_end = true;
             }
             Event::Print(line) => {
                 let shown = &mut self.state.script_output;
@@ -718,6 +719,24 @@ mod tests {
         assert_eq!(app.state.script_output.len(), SCRIPT_LINES);
         assert_eq!(app.state.script_output[0], "line 2");
         assert_eq!(app.frame(&f, &i).rows.as_ref().map(Rows::count), Some(SCRIPT_LINES));
+    }
+
+    #[test]
+    fn a_script_page_follows_the_end_of_the_lines_it_shows() {
+        let (f, i) = (fonts(), info());
+        let mut app = sideloading(&f, &i);
+        app.install(Event::Script, 0);
+        app.install(Event::Running, 0);
+        for k in 0..SCRIPT_LINES + 2 {
+            app.install(Event::Print(format!("line {k}")), 0);
+        }
+        app.frame(&f, &i);
+        assert!(app.resting() > 0.0, "the page went down to its last line");
+        app.drag_by(-80.0);
+        let held = app.resting();
+        app.install(Event::Print("one more".into()), 0);
+        app.frame(&f, &i);
+        assert_eq!(app.resting(), held, "a finger took the page over, so it stays put");
     }
 
     #[test]

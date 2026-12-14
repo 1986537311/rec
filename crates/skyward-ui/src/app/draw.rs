@@ -74,6 +74,10 @@ impl App {
             }
             self.height = frame.height(&t);
             self.frame = Some(frame);
+            if self.follow_end {
+                let max = self.max_scroll();
+                self.top_mut().1 = max;
+            }
             self.clamp_scroll();
             // A control to bring into view is scrolled to as the keys would
             // reveal it: there at once, or easing there.
