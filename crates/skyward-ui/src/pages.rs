@@ -89,9 +89,10 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::BackupJob => backup_job(cx),
         Screen::Advanced => advanced(cx),
         Screen::Tools => tools(cx),
-        Screen::Wallpaper => wallpaper(cx),
         Screen::UsbBackup => usb_backup(cx),
-        Screen::WallpaperPreview => wallpaper_preview(cx),
+        Screen::WallpaperAppearance => wallpaper_appearance(cx),
+        Screen::WallpaperGallery => wallpaper_gallery(cx),
+        Screen::WallpaperImagePreview => wallpaper_image_preview(cx),
         Screen::Applications => applications(cx),
         Screen::ApplicationDetail => application_detail(cx),
         Screen::Root => root(cx),
@@ -205,7 +206,13 @@ const REBOOT_TARGETS: [(Text, Option<Text>); 6] = [
 fn sheet(cx: &Ctx, h: u32, bg: Rgba) -> Canvas {
     let w = cx.t.m.w;
     let Band { rows, cols } = cx.band.unwrap_or(Band { rows: (0, h), cols: (0, w) });
-    Canvas::band(w, h, rows.0..rows.1, cols.0..cols.1, bg)
+    let mut canvas = Canvas::band(w, h, rows.0..rows.1, cols.0..cols.1, bg);
+    if bg == cx.t.pal.bg && let Some(image) = &cx.state.wallpaper {
+        let prefs = cx.state.appearance_edit.as_ref().map_or(&cx.state.appearance, |e| &e.draft);
+        let image = cx.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == prefs.blur).map_or(image, |(_, image)| image);
+        image.paint_page(&mut canvas, bg, prefs.overlay, cx.t.m.h);
+    }
+    canvas
 }
 
 fn page(cx: &Ctx) -> Canvas {
@@ -523,10 +530,11 @@ pub fn settings(cx: &Ctx) -> Frame {
     let general = widgets::list(&mut c, t, f, y, &[
         Row::new(l.pick(texts::page::LANGUAGE)).icon(BLUE, Icon::Globe).trail(Trail::Value(l.name())),
         Row::new(l.pick(texts::page::TIME_ZONE)).icon(ORANGE, Icon::Clock).trail(Trail::Value(s.zone_name())),
-        Row::new(l.pick(texts::page::WALLPAPER)).icon(PURPLE, Icon::Layers),
     ]);
-    out.extend(hits(&general.rows, &[Action::Open(Screen::Language), Action::Open(Screen::TimeZone), Action::Open(Screen::Wallpaper)]));
-    y = widgets::section(&mut c, t, f, general.bottom, "USB");
+    out.extend(hits(&general.rows, &[Action::Open(Screen::Language), Action::Open(Screen::TimeZone)]));
+    let appearance = widgets::list(&mut c, t, f, general.bottom + t.m.card_gap, &[Row::new(l.pick(texts::appearance::TITLE))]);
+    out.extend(hits(&appearance.rows, &[Action::BeginWallpaperAppearance]));
+    y = widgets::section(&mut c, t, f, appearance.bottom, "USB");
     let serve_note = if !s.file_serve {
         None
     } else if !s.data.storage_open() {
@@ -2632,72 +2640,124 @@ pub fn tools(cx: &Ctx) -> Frame {
     Frame::new(t, fit(c, t, bottom), out, l.pick(texts::page::TOOLS), top)
 }
 
-/// The wallpaper page: the JPEG and PNG pictures in internal storage's
-/// wallpaper folder, to pick one, and restoring the default background.
-pub fn wallpaper(cx: &Ctx) -> Frame {
+/// Wallpaper and appearance: the image folder, the overlay, card opacity
+/// and blur, and the choices to restore, browse, save or leave.
+pub fn wallpaper_appearance(cx: &Ctx) -> Frame {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
     let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let prefs = s.appearance_edit.as_ref().map_or(&s.appearance, |edit| &edit.draft);
+    let facts = vec![
+        (l.pick(texts::appearance::DIRECTORY), prefs.directory.clone()),
+        (l.pick(texts::appearance::OVERLAY), format!("{}%", prefs.overlay)),
+        (l.pick(texts::appearance::CARD_OPACITY), format!("{}%", prefs.card_opacity)),
+        (l.pick(texts::appearance::BLUR), prefs.blur.to_string()),
+    ];
+    let mut y = widgets::info_card(&mut c, t, f, top, &facts);
     let mut out = Vec::new();
-    let top = t.m.content_top;
-    let mut rows = Vec::new();
-    let mut acts = Vec::new();
-    if !s.data.storage_open() {
-        rows.push(Row::new(l.pick(texts::wallpaper::NEED_DECRYPT)).icon(ORANGE, Icon::Lock).trail(Trail::Arrow));
-        acts.push(Action::Open(Screen::Decrypt));
-    } else {
-        match &s.wallpaper_folder.entries {
-            Ok(entries) if entries.is_empty() => {
-                rows.push(Row::new(l.pick(texts::wallpaper::NONE)).trail(Trail::None));
-                acts.push(Action::Nothing);
-            }
-            Ok(entries) => {
-                for (i, entry) in entries.iter().enumerate() {
-                    rows.push(Row::new(&entry.name).trail(Trail::None));
-                    acts.push(Action::WallpaperPreview(i));
-                }
-            }
-            Err(why) => {
-                rows.push(Row::new(l.pick(texts::wallpaper::RELOAD)).subtitle(why).trail(Trail::None));
-                acts.push(Action::WallpaperReload);
-            }
-        }
-        rows.push(Row::new(l.pick(texts::wallpaper::RESTORE)).icon(SLATE, Icon::Restore).trail(Trail::None));
-        acts.push(Action::WallpaperClear);
+    for (title, which, level) in [
+        (l.pick(texts::appearance::OVERLAY), Slider::WallpaperOverlay, prefs.overlay as f32 / 100.0),
+        (l.pick(texts::appearance::CARD_OPACITY), Slider::WallpaperCard, prefs.card_opacity as f32 / 100.0),
+        (l.pick(texts::appearance::BLUR), Slider::WallpaperBlur, prefs.blur as f32 / 24.0),
+    ] {
+        let slider = widgets::slider_card(&mut c, t, f, y + t.m.card_gap, Caption::Sun, title, level, None);
+        out.push(Hit { rect: slider.track, action: Action::Slider(which) });
+        y = slider.bottom;
     }
-    let list = widgets::list(&mut c, t, f, top, &rows);
-    out.extend(hits(&list.rows, &acts));
-    let mut y = list.bottom;
-    if let Some(why) = &s.wallpaper_notice {
-        let said = texts::wallpaper::failed(l, why);
-        y = widgets::footnote(&mut c, t, f, y, &said);
-    }
-    let y = widgets::footnote(&mut c, t, f, y, l.pick(texts::wallpaper::FOLDER));
-    Frame::new(t, fit(c, t, y), out, l.pick(texts::page::WALLPAPER), top)
-}
-
-/// One wallpaper picture, scaled over the screen, with the choices to
-/// apply it or leave it.
-pub fn wallpaper_preview(cx: &Ctx) -> Frame {
-    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
-    let mut c = long_page(cx);
-    let top = t.m.content_top;
     let controls = widgets::list(
         &mut c,
         t,
         f,
-        top,
+        y,
         &[
-            Row::new(l.pick(texts::wallpaper::APPLY)),
-            Row::new(l.pick(texts::common::CANCEL)),
+            Row::new(l.pick(texts::appearance::RESTORE_DEFAULT)),
+            Row::new(l.pick(texts::appearance::CHOOSE_DIRECTORY)),
+            Row::new(l.pick(texts::appearance::BROWSE)),
+            Row::new(l.pick(texts::appearance::RESET_PARAMETERS)),
+            Row::new(l.pick(texts::appearance::SAVE)),
+            Row::new(l.pick(texts::appearance::CANCEL)),
         ],
     );
-    let y = controls.bottom.ceil() as u32;
-    let height = t.m.h.saturating_sub(y).max(1);
-    if let Some((_, image)) = &s.wallpaper_preview {
-        image.paint_preview(&mut c, y, height);
+    out.extend(hits(
+        &controls.rows,
+        &[
+            Action::ClearImageWallpaper,
+            Action::ChooseWallpaperDirectory,
+            Action::BrowseWallpaperImages,
+            Action::ResetWallpaperAppearance,
+            Action::SaveWallpaperAppearance,
+            Action::CancelWallpaperAppearance,
+        ],
+    ));
+    Frame::new(t, fit(c, t, controls.bottom), out, l.pick(texts::appearance::TITLE), top)
+}
+
+/// The images in the chosen wallpaper folder, a page at a time, with a
+/// thumbnail beside each when it reads.
+pub fn wallpaper_gallery(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let mut y = top;
+    let mut out = Vec::new();
+    match &s.wallpaper_gallery {
+        Err(why) => y = widgets::paragraph(&mut c, t, f, y, why),
+        Ok(gallery) => {
+            y = widgets::footnote(&mut c, t, f, y, &gallery.directory.to_string_lossy());
+            if gallery.images.is_empty() {
+                y = widgets::paragraph(&mut c, t, f, y, l.pick(texts::appearance::NO_IMAGES));
+            }
+            for (offset, path) in gallery.page(s.wallpaper_page, 24).iter().enumerate() {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                let index = s.wallpaper_page * 24 + offset;
+                let rows = widgets::list(&mut c, t, f, y, &[Row::new(&name).icon(BLUE, Icon::Folder)]);
+                if let Some((_, Some(image))) = s.wallpaper_thumbnails.iter().find(|(held, _)| *held == index) {
+                    let rect = rows.rows[0];
+                    let edge = t.m.dp(28.0).min(rect.h).max(1.0) as u32;
+                    image.paint_thumbnail(&mut c, (rect.x + t.m.dp(16.0)) as u32, (rect.y + (rect.h - edge as f32) / 2.0) as u32, edge);
+                }
+                out.extend(hits(&rows.rows, &[Action::PreviewWallpaperImage(index)]));
+                y = rows.bottom;
+            }
+            let controls = widgets::list(
+                &mut c,
+                t,
+                f,
+                y,
+                &[Row::new(l.pick(texts::appearance::PREVIOUS_PAGE)), Row::new(l.pick(texts::appearance::NEXT_PAGE))],
+            );
+            out.extend(hits(&controls.rows, &[Action::WallpaperPage(false), Action::WallpaperPage(true)]));
+            y = controls.bottom;
+        }
     }
-    let out = hits(&controls.rows, &[Action::ConfirmWallpaperPreview, Action::Back]);
-    Frame::new(t, fit(c, t, (y + height) as f32), out, l.pick(texts::wallpaper::PREVIEW_TITLE), top)
+    Frame::new(t, fit(c, t, y), out, l.pick(texts::appearance::GALLERY_TITLE), top)
+}
+
+/// One wallpaper image, scaled, with the choices to apply it or go back.
+pub fn wallpaper_image_preview(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let mut bottom = top;
+    if let Some(image) = &s.wallpaper_preview {
+        let height = t.m.h / 2;
+        image.paint_preview(&mut c, top as u32, height);
+        bottom += height as f32;
+    } else {
+        let message = s.wallpaper_preview_error.as_deref().unwrap_or("Reading image");
+        bottom = widgets::paragraph(&mut c, t, f, bottom, message);
+    }
+    let mut rows = Vec::new();
+    let mut actions = Vec::new();
+    if s.wallpaper_preview.is_some() {
+        rows.push(Row::new(l.pick(texts::appearance::APPLY)));
+        actions.push(Action::ApplyWallpaperPreview);
+    }
+    rows.push(Row::new(l.pick(texts::appearance::BACK)));
+    actions.push(Action::Back);
+    let controls = widgets::list(&mut c, t, f, bottom + t.m.card_gap, &rows);
+    let out = hits(&controls.rows, &actions);
+    Frame::new(t, fit(c, t, controls.bottom), out, l.pick(texts::appearance::IMAGE_PREVIEW_TITLE), top)
 }
 
 /// The vbmeta flags of the slot: dm-verity, the bootloader's verification,
@@ -4051,6 +4111,15 @@ pub fn wlan_network(cx: &Ctx) -> Frame {
 pub fn files(cx: &Ctx) -> Frame {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
     let (root, none) = (l.pick(texts::files::ROOT), l.pick(texts::files::NONE));
+    if s.choosing_wallpaper_directory {
+        let buttons = [
+            (l.pick(texts::appearance::CHOOSER_CANCEL), DockButton::Plain),
+            (l.pick(texts::appearance::CHOOSER_USE), DockButton::Accent),
+        ];
+        let (canvas, rects) = widgets::dock_bar(t, f, files::page(t), None, &buttons);
+        let dock = Some(Dock { canvas, hits: hits(&rects, &[Action::CancelWallpaperDirectory, Action::UseWallpaperDirectory]) });
+        return Frame { dock, ..listing(cx, &s.files, root, None, none, Action::OpenEntry, l.pick(texts::appearance::CHOOSER_TITLE).into()) };
+    }
     // With its entries ticked, the folder counts them in its title, its
     // round button ticks them all, and the bar held at the bottom copies,
     // moves or deletes those ticked, faint while none is.
@@ -4214,7 +4283,7 @@ pub fn row(screen: Screen, cx: &Ctx, i: usize, c: &mut Canvas) {
             let folder = if screen == Screen::FileSearch { &cx.state.files } else { cx.state.folder(screen) };
             let entries = folder.entries.as_ref().expect("a folder listed draws its rows");
             let ticked = cx.state.ticked.as_ref().filter(|_| screen == Screen::Files).map(|ticked| ticked.contains(&entries[i].name));
-            files::row(c, cx.t, cx.f, cx.state.lang, &entries[i], folder.listed, cx.state.zone(), ticked);
+            files::row(c, cx.t, cx.f, cx.state.lang, &entries[i], folder.listed, cx.state.zone(), ticked, cx.state.wallpaper.is_some());
         }
         Screen::Installing => widgets::output_row(c, cx.t, cx.f, &cx.state.script_output, i),
         Screen::PartWork => {
@@ -4266,12 +4335,6 @@ pub fn file_info(cx: &Ctx) -> Frame {
     if e.kind == FileKind::File {
         rows.push(Row::new(l.pick(texts::files::EDIT)));
         acts.push(Action::EditEntry);
-        if crate::wallpaper::image_name(&e.name) {
-            rows.push(Row::new(l.pick(texts::wallpaper::PREVIEW)));
-            rows.push(Row::new(l.pick(texts::wallpaper::SET)));
-            acts.push(Action::PreviewFileWallpaper);
-            acts.push(Action::ApplyFileWallpaper);
-        }
     }
     rows.extend([Row::new(l.pick(texts::files::COPY)), Row::new(l.pick(texts::files::MOVE_TO)), Row::new(l.pick(texts::files::RENAME))]);
     acts.extend([Action::PickEntry(FileOp::Copy), Action::PickEntry(FileOp::Move), Action::RenameEntry]);

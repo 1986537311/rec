@@ -59,6 +59,7 @@ syn = "2.0.119"
 toml = { workspace = true }
 
 [dev-dependencies]
+tempfile = "3.27.0"
 # The test that the typeface draws every text the pages write reads them
 # from the source and from each language's file.
 proc-macro2 = "1.0.107"

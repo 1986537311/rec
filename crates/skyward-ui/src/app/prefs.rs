@@ -8,6 +8,9 @@ use jiff::tz::TimeZone;
 /// The settings' sliders.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slider {
+    WallpaperOverlay,
+    WallpaperCard,
+    WallpaperBlur,
     Brightness,
     /// How strongly the motor taps.
     Vibration,
@@ -459,6 +462,9 @@ impl App {
     /// Where a slider stands, as a share of its span.
     pub(super) fn level(&self, which: Slider) -> f32 {
         match which {
+            Slider::WallpaperOverlay => self.state.appearance_edit.as_ref().map_or(self.state.appearance.overlay, |e| e.draft.overlay) as f32 / 100.0,
+            Slider::WallpaperCard => self.state.appearance_edit.as_ref().map_or(self.state.appearance.card_opacity, |e| e.draft.card_opacity) as f32 / 100.0,
+            Slider::WallpaperBlur => self.state.appearance_edit.as_ref().map_or(self.state.appearance.blur, |e| e.draft.blur) as f32 / 24.0,
             Slider::Brightness => slider_place(self.state.brightness),
             Slider::Vibration => self.state.vibration,
         }
@@ -469,6 +475,18 @@ impl App {
     /// again.
     pub(super) fn set_level(&mut self, t: &Theme, which: Slider, track: Rect, level: f32) {
         let level = level.clamp(0.0, 1.0);
+        if matches!(which, Slider::WallpaperOverlay | Slider::WallpaperCard | Slider::WallpaperBlur) {
+            if let Some(edit) = &mut self.state.appearance_edit {
+                match which {
+                    Slider::WallpaperOverlay => edit.draft.overlay = (level * 100.0).round() as u8,
+                    Slider::WallpaperCard => edit.draft.card_opacity = (level * 100.0).round() as u8,
+                    Slider::WallpaperBlur => edit.draft.blur = (level * 24.0).round() as u8,
+                    _ => unreachable!(),
+                }
+            }
+            self.refresh();
+            return;
+        }
         match which {
             Slider::Brightness => self.state.brightness = brightness_at(level),
             Slider::Vibration => self.state.vibration = level,

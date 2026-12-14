@@ -28,6 +28,14 @@ impl App {
     /// it on screen, the rest as they come into view; or, where only some
     /// rows changed, those rows.
     pub fn frame(&mut self, f: &Fonts, info: &DeviceInfo) -> &Frame {
+        let blur = self.state.appearance_edit.as_ref().map_or(self.state.appearance.blur, |e| e.draft.blur);
+        if let Some(image) = &self.state.wallpaper {
+            if self.state.wallpaper_blurred.as_ref().is_none_or(|(held, _)| *held != blur) {
+                self.state.wallpaper_blurred = Some((blur, image.blurred(blur)));
+            }
+        } else {
+            self.state.wallpaper_blurred = None;
+        }
         let w = self.pane_w();
         self.render(f, info, w)
     }
@@ -275,10 +283,6 @@ impl App {
                 sp.compose_split(out, &detail, self.corners, now);
                 sp.detail_canvas = detail;
             }
-            let still = self.turn.is_none() && self.split.as_ref().is_none_or(|sp| sp.turn.is_none());
-            if still {
-                self.paint_wallpaper(out);
-            }
             let full_t = self.full_theme();
             self.draw_back_cue(out, &full_t, now);
             widgets::status_bar(out, &full_t, f, &self.bar(clock, info), full_t.pal.status);
@@ -508,35 +512,50 @@ impl App {
         };
 
         if let Some(art) = &frame.hero {
-            // The field fills the screen and fades as the page scrolls; the
-            // cards scroll over it. The version and the author's line fade
-            // and shrink away first, then the wordmark.
-            let glow = self.glow.as_ref().expect("the About page keeps its field");
-            let fade = (1.0 - scroll / m.dp(ABOUT_FIELD_DP)).clamp(0.0, 1.0);
-            let top = (widgets::bar_bottom(t) + m.dp(ABOUT_FIELD_DP)) / m.h as f32;
-            let mut field = glow::sample(glow, out.w as usize, out.h as usize, FIELD_CELL, top, t.pal.bg, fade);
-            if let Some(wallpaper) = self.state.wallpaper.as_ref() {
-                wallpaper.blend_into_field(&mut field, (out.w, out.h), 0.6);
+            // With a wallpaper the field gives way to it: the picture is
+            // painted whole, the cards scroll over it, and the version,
+            // author and wordmark keep their fade over the picture itself.
+            let wallpaper = self.state.wallpaper.as_ref();
+            let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
+            if let Some(original) = wallpaper {
+                let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == prefs.blur).map_or(original, |(_, image)| image);
+                image.paint_page(out, frame.bg, prefs.overlay, out.h);
+                out.overlay_rows(&frame.canvas, offset as i32, offset as i32 + out.h as i32, 0);
+                press_row(out);
+            } else {
+                // The field fills the screen and fades as the page scrolls;
+                // the cards scroll over it. The version and the author's line
+                // fade and shrink away first, then the wordmark.
+                let glow = self.glow.as_ref().expect("the About page keeps its field");
+                let fade = (1.0 - scroll / m.dp(ABOUT_FIELD_DP)).clamp(0.0, 1.0);
+                let top = (widgets::bar_bottom(t) + m.dp(ABOUT_FIELD_DP)) / m.h as f32;
+                let mut field = glow::sample(glow, out.w as usize, out.h as usize, FIELD_CELL, top, t.pal.bg, fade);
+                if rise > 0 {
+                    field.rise(rise, t.pal.bg);
+                }
+                if self.dither.as_ref().is_none_or(|d| !d.matches(out.w as usize, out.h as usize, rise)) {
+                    self.dither = Some(glow::Dither::rising(out.w as usize, out.h as usize, rise));
+                }
+                let dither = self.dither.as_mut().expect("dither initialized above");
+                glow::paint(out, &field, fade, &glow::Layer { canvas: &frame.canvas, runs: &art.runs, offset: offset as isize }, dither);
+                press_row(out);
             }
-            if rise > 0 {
-                field.rise(rise, t.pal.bg);
-            }
-            if self.dither.as_ref().is_none_or(|d| !d.matches(out.w as usize, out.h as usize, rise)) {
-                self.dither = Some(glow::Dither::rising(out.w as usize, out.h as usize, rise));
-            }
-            let dither = self.dither.as_mut().expect("dither initialized above");
-            glow::paint(out, &field, fade, &glow::Layer { canvas: &frame.canvas, runs: &art.runs, offset: offset as isize }, dither);
-            press_row(out);
             let range = m.dp(ABOUT_LOGO_DP) - widgets::bar_bottom(t);
             let v = (scroll / range).clamp(0.0, 1.0);
             art.version.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
             art.author.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
             let l = ((scroll - range) / m.dp(ABOUT_LOGO_FADE_DP)).clamp(0.0, 1.0);
-            glow::ink_wordmark(out, &field, &glow.look().ink, &art.wordmark, 1.0 - 0.1 * l, 1.0 - l, fade, dither);
+            art.wordmark.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * l, t.hero.version, 1.0 - l);
         } else {
             // The page rows on screen above a long list's rows, those rows,
             // and the page colour past the ends; every pixel is written
             // once.
+            let wallpaper_on = self.state.wallpaper.is_some();
+            if let Some(original) = &self.state.wallpaper {
+                let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
+                let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == prefs.blur).map_or(original, |(_, image)| image);
+                image.paint_page(out, frame.bg, prefs.overlay, out.h);
+            }
             let h = out.h as f32;
             let span = frame.rows.as_ref().map(|r| ((r.edges[0] - offset).clamp(0.0, h), (r.bottom() - offset).clamp(0.0, h)));
             let (list_top, list_end) = span.unwrap_or((h, h));
@@ -544,12 +563,18 @@ impl App {
             let last = (frame.canvas.h as f32 - offset).clamp(first as f32, list_top) as usize;
             if first < last {
                 let from = offset as i32 + first as i32;
-                out.put_rows(&frame.canvas, from, from + (last - first) as i32, first as i32);
+                if wallpaper_on {
+                    out.overlay_rows(&frame.canvas, from, from + (last - first) as i32, first as i32);
+                } else {
+                    out.put_rows(&frame.canvas, from, from + (last - first) as i32, first as i32);
+                }
             }
-            out.fill_rect(0.0, 0.0, out.w as f32, first as f32, frame.bg);
-            out.fill_rect(0.0, last as f32, out.w as f32, list_top - last as f32, frame.bg);
-            let below = list_end.max(last as f32);
-            out.fill_rect(0.0, below, out.w as f32, h - below, frame.bg);
+            if !wallpaper_on {
+                out.fill_rect(0.0, 0.0, out.w as f32, first as f32, frame.bg);
+                out.fill_rect(0.0, last as f32, out.w as f32, list_top - last as f32, frame.bg);
+                let below = list_end.max(last as f32);
+                out.fill_rect(0.0, below, out.w as f32, h - below, frame.bg);
+            }
             if let Some(rows) = &frame.rows {
                 // A long list's rows on screen, each drawn when it first
                 // shows. Those more than half a screen away are let go, and
@@ -570,7 +595,11 @@ impl App {
                             self.drawn.len() - 1
                         }
                     };
-                    out.put(&self.drawn[k].1, (rows.edges[i] - offset) as i32);
+                    if wallpaper_on {
+                        out.overlay_rows(&self.drawn[k].1, 0, self.drawn[k].1.h as i32, (rows.edges[i] - offset) as i32);
+                    } else {
+                        out.put(&self.drawn[k].1, (rows.edges[i] - offset) as i32);
+                    }
                 }
             } else {
                 // Off a long list, its rows' canvases are not kept.
@@ -602,7 +631,7 @@ impl App {
         let bar = view.bar;
         let strip = frame.pinned.as_ref().map(|p| (p, pinned_top(t, p, offset)));
         shine(out, Group::Page);
-        if bar > 0.0 {
+        if bar > 0.0 && self.state.wallpaper.is_none() {
             match strip {
                 // The strip under the bar is veiled with it, and the list
                 // thins out below the strip.
@@ -672,12 +701,6 @@ impl App {
         if let Some(menu) = &frame.menu {
             out.lay(&menu.canvas, menu.at.0, menu.at.1, 1.0);
             shine(out, Group::Menu);
-        }
-        // The wallpaper is part of the page canvas itself, so a page
-        // sliding in or out carries it too. A split view paints it over
-        // the composed panes instead, where one picture spans both.
-        if !self.split_active() {
-            self.paint_wallpaper(out);
         }
     }
 
@@ -846,43 +869,6 @@ impl App {
         self.dirty = true;
     }
 
-    /// The runtime tried to set the wallpaper to the picture chosen, or
-    /// restore the default background: the pages show it, or why it was
-    /// not applied.
-    pub fn wallpaper_applied(&mut self, result: Result<Option<crate::wallpaper::Wallpaper>, String>, now: u64) {
-        match result {
-            Ok(image) => {
-                self.state.wallpaper = image;
-                self.state.wallpaper_notice = None;
-                self.wallpaper_backdrop = None;
-            }
-            Err(why) => self.state.wallpaper_notice = Some(why),
-        }
-        self.wake(now);
-        self.refresh();
-    }
-
-    /// The runtime tried to read the picture chosen as a wallpaper: its
-    /// preview page opens with it, or the pages say why it could not be
-    /// read.
-    pub fn wallpaper_previewed(&mut self, path: String, image: Result<crate::wallpaper::Wallpaper, String>, now: u64) {
-        match image {
-            Ok(image) => {
-                self.state.wallpaper_preview = Some((path, image));
-                self.open(Screen::WallpaperPreview);
-                self.refresh();
-            }
-            Err(why) => self.report(&why, now),
-        }
-    }
-
-    /// Draw the chosen wallpaper under the page colour on the composed
-    /// screen, leaving cards, text and overlays as they are.
-    fn paint_wallpaper(&mut self, out: &mut Canvas) {
-        let Some(wallpaper) = self.state.wallpaper.clone() else { return };
-        let bg = self.frame.as_ref().map_or_else(|| self.theme().pal.bg, |frame| frame.bg);
-        wallpaper.paint_background_cached(&mut self.wallpaper_backdrop, out, bg, self.state.dark);
-    }
 }
 
 #[cfg(test)]
@@ -913,7 +899,9 @@ mod tests {
             Screen::Restore,
             Screen::Advanced,
             Screen::Tools,
-            Screen::Wallpaper,
+            Screen::WallpaperAppearance,
+            Screen::WallpaperGallery,
+            Screen::WallpaperImagePreview,
             Screen::Files,
             Screen::Terminal,
             Screen::Language,

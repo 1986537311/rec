@@ -1,4 +1,5 @@
 pub mod app;
+pub mod appearance;
 pub mod canvas;
 pub mod charge;
 pub mod color;
@@ -8,6 +9,7 @@ pub mod fling;
 pub mod fmt;
 pub mod focus;
 pub mod font;
+pub mod gallery;
 pub mod geom;
 pub mod glow;
 pub mod icons;

@@ -557,6 +557,35 @@ impl Canvas {
     /// over it with the first of them at `y`; rows past either edge, of
     /// either canvas, are left out. Those that land on this canvas are rows
     /// `src` holds.
+    /// Copy rows `from..to` of the opaque `src`, as wide as this canvas,
+    /// over it with the first of them at `y`; rows past either edge, of
+    /// either canvas, are left out. Those that land on this canvas are rows
+    /// `src` holds.
+    /// Composite held source rows over a whole destination without copying
+    /// transparent pixels. Used by fixed wallpaper layers.
+    pub fn overlay_rows(&mut self, src: &Canvas, from: i32, to: i32, y: i32) {
+        assert_eq!(src.w, self.w);
+        assert!(self.whole());
+        let skip = (-from).max(0);
+        let (from, to, y) = (from + skip, to.min(src.h as i32), y + skip);
+        let n = (to - from).max(0);
+        let first = (-y).clamp(0, n);
+        let last = (self.h as i32 - y).clamp(first, n);
+        if first == last { return; }
+        let held = src.held();
+        assert!(held.start as i32 <= from + first && from + last <= held.end as i32);
+        assert_eq!(src.cols(), 0..src.w);
+        for row in first..last {
+            let at = src.at(0, from + row);
+            for x in 0..self.w as usize {
+                let p = &src.data[at + x * 4..at + x * 4 + 4];
+                if p[3] != 0 {
+                    self.blend(x as i32, y + row, Rgba { r:p[0], g:p[1], b:p[2], a:p[3] }, 1.0);
+                }
+            }
+        }
+    }
+
     pub fn put_rows(&mut self, src: &Canvas, from: i32, to: i32, y: i32) {
         assert_eq!(src.w, self.w, "the rows span the canvas");
         assert!(self.whole(), "rows are put on a whole canvas");

@@ -1,8 +1,3 @@
-//! Wallpaper pictures: read from the folder the user puts them in, kept
-//! as a bounded PNG on /metadata, and drawn under the pages' own colour.
-//! A wallpaper is scaled to cover the screen and held small enough that
-//! drawing it under a page stays cheap.
-
 use crate::{Canvas, Rgba};
 use anyhow::{Context, Result, bail, ensure};
 use jpeg_decoder::PixelFormat;
@@ -10,24 +5,16 @@ use std::io::{Cursor, Write};
 use std::path::{Component, Path};
 use std::sync::Arc;
 
-/// Where the user puts the pictures offered on the wallpaper page.
 pub const SOURCE: &str = "/sdcard/Skyward/wallpaper";
-/// The largest picture read, whether a source picture or the saved one.
 pub const MAX_FILE: usize = 24 * 1024 * 1024;
-/// The most pixels a picture may declare, so a small file cannot ask for
-/// all the memory.
 const MAX_PIXELS: u64 = 20_000_000;
-/// The longest edge a picture may have.
 const MAX_EDGE: u32 = 8192;
-/// The largest size a wallpaper is kept at across and down.
 const MAX_SAVED_WIDTH: u32 = 720;
 const MAX_SAVED_HEIGHT: u32 = 1600;
 /// The built-in wallpaper shown until a picture is chosen, and again after
 /// the default is restored, cropped to the phones' tall screens.
 const DEFAULT_IMAGE: &[u8] = include_bytes!("../../../assets/default-wallpaper.jpg");
 
-/// A wallpaper picture, kept as RGBA8 rows scaled to cover the screen it
-/// was chosen for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Wallpaper {
     width: u32,
@@ -35,8 +22,6 @@ pub struct Wallpaper {
     pixels: Arc<[u8]>,
 }
 
-/// A wallpaper prepared for a page canvas of one size, one theme colour
-/// and one light or dark mode, kept so drawing it again does no scaling.
 pub(crate) struct Backdrop {
     source: Wallpaper,
     size: (u32, u32),
@@ -44,11 +29,8 @@ pub(crate) struct Backdrop {
     pixels: Vec<u8>,
 }
 
-/// Whether 'name' is a plain JPEG or PNG file name: no folder, no control
-/// character, and an extension the decoder takes.
 pub fn image_name(name: &str) -> bool {
-    name.len() <= 255
-        && !name.chars().any(char::is_control)
+    name.len() <= 255 && !name.chars().any(char::is_control)
         && matches!(Path::new(name).components().next(), Some(Component::Normal(part)) if part == name)
         && Path::new(name).extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
             ["jpg", "jpeg", "png"].iter().any(|kind| ext.eq_ignore_ascii_case(kind))
@@ -56,10 +38,8 @@ pub fn image_name(name: &str) -> bool {
 }
 
 fn check_size(width: u32, height: u32) -> Result<()> {
-    ensure!(
-        width > 0 && height > 0 && width <= MAX_EDGE && height <= MAX_EDGE && u64::from(width) * u64::from(height) <= MAX_PIXELS,
-        "unsupported wallpaper dimensions {width}×{height}"
-    );
+    ensure!(width > 0 && height > 0 && width <= MAX_EDGE && height <= MAX_EDGE
+        && u64::from(width) * u64::from(height) <= MAX_PIXELS, "unsupported wallpaper dimensions {width}×{height}");
     Ok(())
 }
 
@@ -69,9 +49,144 @@ impl Wallpaper {
         Self::decode(DEFAULT_IMAGE, screen).context("decode the default wallpaper")
     }
 
-    /// Decode a JPEG or PNG picture 'bytes' for a screen of 'screen'
-    /// pixels, scaling it to cover the screen and keeping it within
-    /// MAX_SAVED_WIDTH × MAX_SAVED_HEIGHT.
+    /// Small bounded image for a gallery cache, preserving the original aspect.
+    pub fn thumbnail(&self, edge: u32) -> Self {
+        let edge = edge.clamp(1, 192);
+        let scale = (edge as f64 / self.width as f64).min(edge as f64 / self.height as f64).min(1.0);
+        let width = (self.width as f64 * scale).round().max(1.0) as u32;
+        let height = (self.height as f64 * scale).round().max(1.0) as u32;
+        let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            let sy = (u64::from(y) * u64::from(self.height) / u64::from(height)) as usize;
+            for x in 0..width {
+                let sx = (u64::from(x) * u64::from(self.width) / u64::from(width)) as usize;
+                let at = (sy * self.width as usize + sx) * 4;
+                pixels.extend_from_slice(&self.pixels[at..at+4]);
+            }
+        }
+        Self { width, height, pixels: pixels.into() }
+    }
+    /// Draw within a row's square, respecting both held rows and columns.
+    pub fn paint_thumbnail(&self, canvas: &mut Canvas, left: u32, top: u32, edge: u32) {
+        if edge == 0 { return; }
+        let (xs, ys) = cover(self.width, self.height, edge, edge);
+        let held = canvas.held();
+        let cols = canvas.cols();
+        for y in top.max(held.start)..top.saturating_add(edge).min(held.end) {
+            for x in left.max(cols.start)..left.saturating_add(edge).min(cols.end) {
+                let at = (ys[(y-top) as usize] * self.width as usize + xs[(x-left) as usize]) * 4;
+                canvas.blend(x as i32, y as i32, Rgba { r:self.pixels[at], g:self.pixels[at+1], b:self.pixels[at+2], a:self.pixels[at+3] }, 1.0);
+            }
+        }
+    }
+
+    /// Two separable box passes, bounded by the saved wallpaper resolution.
+    pub fn blurred(&self, radius: u8) -> Self {
+        let radius = usize::from(radius.min(24));
+        if radius == 0 { return self.clone(); }
+        let (w, h) = (self.width as usize, self.height as usize);
+        let mut input = self.pixels.to_vec();
+        // Blur premultiplied colours so invisible RGB cannot bleed into edges.
+        for pixel in input.as_chunks_mut::<4>().0 {
+            let alpha = u32::from(pixel[3]);
+            for channel in &mut pixel[..3] {
+                *channel = ((u32::from(*channel) * alpha + 127) / 255) as u8;
+            }
+        }
+        let mut output = vec![0; input.len()];
+        for horizontal in [true, false] {
+            let (lines, length) = if horizontal { (h, w) } else { (w, h) };
+            for line in 0..lines {
+                let at = |position: usize| if horizontal { (line * w + position) * 4 } else { (position * w + line) * 4 };
+                let mut sums = [0u32; 4];
+                let mut left = 0;
+                let mut right = 0;
+                for position in 0..length {
+                    let end = position.saturating_add(radius).saturating_add(1).min(length);
+                    while right < end {
+                        for c in 0..4 { sums[c] += u32::from(input[at(right) + c]); }
+                        right += 1;
+                    }
+                    let start = position.saturating_sub(radius);
+                    while left < start {
+                        for c in 0..4 { sums[c] -= u32::from(input[at(left) + c]); }
+                        left += 1;
+                    }
+                    let count = (right - left) as u32;
+                    for c in 0..4 { output[at(position) + c] = ((sums[c] + count / 2) / count) as u8; }
+                }
+            }
+            std::mem::swap(&mut input, &mut output);
+        }
+        for pixel in input.as_chunks_mut::<4>().0 {
+            let alpha = u32::from(pixel[3]);
+            for channel in &mut pixel[..3] {
+                *channel = (u32::from(*channel) * 255 + alpha / 2)
+                    .checked_div(alpha).unwrap_or(0).min(255) as u8;
+            }
+        }
+        Self { width: self.width, height: self.height, pixels: input.into() }
+    }
+
+
+    /// Draw a bounded preview without changing the theme or the selected wallpaper.
+    pub fn paint_preview(&self, canvas: &mut Canvas, top: u32, height: u32) {
+        if height == 0 || canvas.w == 0 { return; }
+        let held = canvas.held();
+        let (xs, ys) = cover(self.width, self.height, canvas.w, height);
+        for y in top.max(held.start)..top.saturating_add(height).min(held.end) {
+            let sy = ys[(y - top) as usize];
+            canvas.paint_row(y, |x| {
+                let at = (sy * self.width as usize + xs[x]) * 4;
+                let alpha = u32::from(self.pixels[at + 3]);
+                let channel = |value: u8| ((u32::from(value) * alpha + 127) / 255) as u8;
+                Rgba::rgb(channel(self.pixels[at]), channel(self.pixels[at+1]), channel(self.pixels[at+2]))
+            });
+        }
+    }
+    /// Paint only exposed screen rows, leaving composed content untouched.
+    pub fn paint_exposed(&self, canvas: &mut Canvas, background: Rgba, overlay: u8, screen_height: u32, start: u32, end: u32) {
+        if canvas.w == 0 || screen_height == 0 { return; }
+        let (xs, ys) = cover(self.width, self.height, canvas.w, screen_height);
+        let held = canvas.held();
+        let mask = u32::from(overlay.min(100)) * 255 / 100;
+        for y in start.max(held.start)..end.min(held.end) {
+            let sy = ys[y.min(screen_height - 1) as usize];
+            canvas.paint_row(y, |x| {
+                let at = (sy * self.width as usize + xs[x]) * 4;
+                let visible = u32::from(self.pixels[at+3]) * (255-mask) / 255;
+                let mix = |v: u8, b: u8| ((u32::from(v)*visible + u32::from(b)*(255-visible)+127)/255) as u8;
+                Rgba::rgb(mix(self.pixels[at],background.r), mix(self.pixels[at+1],background.g), mix(self.pixels[at+2],background.b))
+            });
+        }
+    }
+    /// Paint wallpaper before cards and foreground; scrolling repeats screen coordinates.
+    pub fn paint_page(&self, canvas: &mut Canvas, background: Rgba, overlay: u8, screen_height: u32) {
+        let width = canvas.w;
+        if width == 0 || screen_height == 0 { return; }
+        let (xs, ys) = cover(self.width, self.height, width, screen_height);
+        let held = canvas.held();
+        let alpha = u32::from(overlay.min(100)) * 255 / 100;
+        for y in held {
+            let sy = ys[y.min(screen_height - 1) as usize];
+            canvas.paint_row(y, |x| {
+                let at = (sy * self.width as usize + xs[x]) * 4;
+                let visible = u32::from(self.pixels[at + 3]) * (255 - alpha) / 255;
+                let mix = |value: u8, tint: u8| ((u32::from(value) * visible + u32::from(tint) * (255 - visible) + 127) / 255) as u8;
+                Rgba::rgb(mix(self.pixels[at], background.r), mix(self.pixels[at+1], background.g), mix(self.pixels[at+2], background.b))
+            });
+        }
+    }
+
+    pub fn paint_background(&self, canvas: &mut Canvas, background: Rgba, dark: bool) {
+        let mut backdrop = None;
+        let back = Backdrop::get(&mut backdrop, self, canvas, background, dark);
+        let expected = [background.r, background.g, background.b, background.a];
+        for (pixel, image) in canvas.data.as_chunks_mut::<4>().0.iter_mut().zip(back.pixels.as_chunks::<4>().0) {
+            if *pixel == expected { pixel.copy_from_slice(image); }
+        }
+    }
+
     pub fn decode(bytes: &[u8], screen: (u32, u32)) -> Result<Self> {
         ensure!(bytes.len() <= MAX_FILE, "wallpaper file is too large");
         ensure!(screen.0 > 0 && screen.1 > 0, "invalid screen size");
@@ -100,7 +215,9 @@ impl Wallpaper {
             check_size(info.width.into(), info.height.into())?;
             let (width, height) = decoder.scale(screen.0.min(MAX_SAVED_WIDTH) as u16, screen.1.min(MAX_SAVED_HEIGHT) as u16)?;
             let pixels = decoder.decode().context("decode JPEG")?;
-            match info.pixel_format {
+            let decoded = decoder.info().context("missing decoded JPEG information")?;
+            ensure!(decoded.width == width && decoded.height == height, "JPEG dimensions changed during decoding");
+            match decoded.pixel_format {
                 PixelFormat::L8 => (width.into(), height.into(), pixels, 1, false),
                 PixelFormat::RGB24 => (width.into(), height.into(), pixels, 3, false),
                 PixelFormat::CMYK32 => (width.into(), height.into(), pixels, 4, true),
@@ -112,11 +229,10 @@ impl Wallpaper {
 
         let (source_width, source_height, bytes, channels, cmyk) = image;
         ensure!(bytes.len() >= source_width as usize * source_height as usize * channels, "incomplete wallpaper pixels");
-        let scale = (MAX_SAVED_WIDTH as f64 / screen.0 as f64).min(MAX_SAVED_HEIGHT as f64 / screen.1 as f64).min(1.0);
-        let (width, height) = (
-            (screen.0 as f64 * scale).round().max(1.0) as u32,
-            (screen.1 as f64 * scale).round().max(1.0) as u32,
-        );
+        let scale = (MAX_SAVED_WIDTH as f64 / screen.0 as f64)
+            .min(MAX_SAVED_HEIGHT as f64 / screen.1 as f64).min(1.0);
+        let (width, height) = ((screen.0 as f64 * scale).round().max(1.0) as u32,
+            (screen.1 as f64 * scale).round().max(1.0) as u32);
         let (xs, ys) = cover(source_width, source_height, width, height);
         let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
         for y in ys {
@@ -140,48 +256,6 @@ impl Wallpaper {
         Ok(Self { width, height, pixels: pixels.into() })
     }
 
-    /// Draw a bounded preview of the wallpaper on rows `top` to `top + height`
-    /// of `canvas`, scaled to its width, without changing the page.
-    pub fn paint_preview(&self, canvas: &mut Canvas, top: u32, height: u32) {
-        if height == 0 || canvas.w == 0 {
-            return;
-        }
-        let held = canvas.held();
-        let width = canvas.w;
-        let bottom = top.saturating_add(height).min(held.end);
-        for y in top.max(held.start)..bottom {
-            let source_y = ((y - top) as u64 * self.height as u64 / height as u64) as usize;
-            canvas.paint_row(y, |x| {
-                let source_x = (x as u64 * self.width as u64 / width as u64) as usize;
-                let at = (source_y * self.width as usize + source_x) * 4;
-                Rgba { r: self.pixels[at], g: self.pixels[at + 1], b: self.pixels[at + 2], a: 255 }
-            });
-        }
-    }
-
-    /// Blend the wallpaper's colours into the sampled field `field` on a
-    /// screen of `screen` pixels, so the About page's field carries the
-    /// chosen picture under its glow and cards.
-    pub(crate) fn blend_into_field(&self, field: &mut crate::glow::Field, screen: (u32, u32), strength: f32) {
-        if screen.0 == 0 || screen.1 == 0 || field.cols == 0 || field.rows == 0 {
-            return;
-        }
-        let (xs, ys) = cover(self.width, self.height, screen.0, screen.1);
-        let mix = strength.clamp(0.0, 1.0);
-        for j in 0..field.rows {
-            let y = (j * field.cell).min(screen.1 as usize - 1);
-            for i in 0..field.cols {
-                let x = (i * field.cell).min(screen.0 as usize - 1);
-                let at = (ys[y] * self.width as usize + xs[x]) * 4;
-                let pixel = &mut field.rgb[j * field.cols + i];
-                for (channel, value) in pixel.iter_mut().zip([self.pixels[at], self.pixels[at + 1], self.pixels[at + 2]]) {
-                    *channel = *channel * (1.0 - mix) + f32::from(value) * mix;
-                }
-            }
-        }
-    }
-
-    /// Write the wallpaper as an RGBA PNG.
     pub fn write_png(&self, output: impl Write) -> Result<()> {
         let mut encoder = png::Encoder::new(output, self.width, self.height);
         encoder.set_color(png::ColorType::Rgba);
@@ -193,27 +267,22 @@ impl Wallpaper {
         Ok(())
     }
 
-    /// Paint the wallpaper under the page colour 'background', lightened
-    /// or darkened to match the theme, over the page background 'canvas'
-    /// holds. Pixels of another colour, such as cards and text, are left
-    /// as they are.
-    pub fn paint_background(&self, canvas: &mut Canvas, background: Rgba, dark: bool) {
-        let mut cache = None;
-        self.paint_background_cached(&mut cache, canvas, background, dark);
+    pub fn write_saved(&self, name: &str, mut output: impl Write) -> Result<()> {
+        ensure!(image_name(name), "invalid wallpaper name");
+        output.write_all(&[name.len() as u8])?;
+        output.write_all(name.as_bytes())?;
+        self.write_png(output)
     }
 
-    /// As Wallpaper::paint_background, keeping the prepared backdrop in
-    /// 'cache' so successive frames of the same page only copy pixels.
-    pub(crate) fn paint_background_cached(&self, cache: &mut Option<Backdrop>, canvas: &mut Canvas, background: Rgba, dark: bool) {
-        debug_assert!(canvas.whole(), "the wallpaper is painted on the whole panel");
-        let back = Backdrop::get(cache, self, canvas, background, dark);
-        back.paint_background(canvas, background);
+    pub fn read_saved(bytes: &[u8], screen: (u32, u32)) -> Result<(String, Self)> {
+        let length = usize::from(*bytes.first().context("missing wallpaper name")?);
+        let name = std::str::from_utf8(bytes.get(1..=length).context("incomplete wallpaper name")?)?;
+        ensure!(image_name(name), "invalid saved wallpaper name");
+        Ok((name.to_owned(), Self::decode(&bytes[length + 1..], screen)?))
     }
 }
 
 impl Backdrop {
-    /// The backdrop for 'source' on 'canvas' with 'background' and light
-    /// or dark mode, made again when any of those changed.
     pub(crate) fn get<'cache>(cache: &'cache mut Option<Self>, source: &Wallpaper, canvas: &Canvas, background: Rgba, dark: bool) -> &'cache Self {
         let size = (canvas.w, canvas.h);
         let tint = (background.with_alpha(255), dark);
@@ -249,21 +318,22 @@ impl Backdrop {
         }
     }
 
-    /// Replace the canvas's background pixels with the prepared backdrop,
-    /// leaving anything drawn over it alone.
-    fn paint_background(&self, canvas: &mut Canvas, background: Rgba) {
-        let expected = [background.r, background.g, background.b, background.a];
-        for (pixel, image) in canvas.data.as_chunks_mut::<4>().0.iter_mut().zip(self.pixels.as_chunks::<4>().0) {
-            if *pixel == expected {
-                pixel.copy_from_slice(image);
-            }
-        }
+    #[cfg(test)]
+    pub(crate) fn paint(&self, canvas: &mut Canvas) {
+        self.paint_rows(canvas, 0..canvas.h);
     }
 
     #[cfg(test)]
-    fn paint(&self, canvas: &mut Canvas) {
+    pub(crate) fn paint_rows(&self, canvas: &mut Canvas, rows: std::ops::Range<u32>) {
         debug_assert!(canvas.whole() && self.size == (canvas.w, canvas.h));
-        for (pixel, &back) in canvas.data.as_chunks_mut::<4>().0.iter_mut().zip(self.pixels.as_chunks::<4>().0) {
+        let stride = canvas.w as usize * 4;
+        let range = rows.start.min(canvas.h) as usize * stride..rows.end.min(canvas.h) as usize * stride;
+        if range.is_empty() {
+            return;
+        }
+        let panel = canvas.data[range.clone()].as_chunks_mut::<4>().0;
+        let backdrop = self.pixels[range].as_chunks::<4>().0;
+        for (pixel, &back) in panel.iter_mut().zip(backdrop) {
             match pixel[3] {
                 0 => *pixel = back,
                 255 => (),
@@ -299,6 +369,49 @@ fn cover(width: u32, height: u32, into_width: u32, into_height: u32) -> (Vec<usi
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preview_uses_center_crop_instead_of_stretching() {
+        let source = Wallpaper { width: 4, height: 1,
+            pixels: Arc::from([255,0,0,255, 0,255,0,255, 0,0,255,255, 255,255,255,255]) };
+        let mut canvas = Canvas::new(2, 2);
+        source.paint_preview(&mut canvas, 0, 2);
+        assert_eq!(&canvas.data[..8], &[0,255,0,255,0,0,255,255]);
+        assert_eq!(&canvas.data[8..16], &canvas.data[..8]);
+    }
+    #[test]
+    fn transparent_pixels_blend_to_the_theme_instead_of_black_halos() {
+        let source = Wallpaper { width: 2, height: 1, pixels: Arc::from([255,0,0,255, 0,0,255,0]) };
+        let mut canvas = Canvas::new(2, 1);
+        let background = Rgba::rgb(200, 210, 220);
+        source.paint_page(&mut canvas, background, 0, 1);
+        assert_eq!(&canvas.data[4..8], &[200, 210, 220, 255]);
+        assert_eq!(&canvas.data[..4], &[255, 0, 0, 255]);
+    }
+    #[test]
+    fn invisible_blue_does_not_bleed_into_blurred_red() {
+        let source = Wallpaper { width: 2, height: 1,
+            pixels: Arc::from([255,0,0,255, 0,0,255,0]) };
+        let blurred = source.blurred(1);
+        for pixel in blurred.pixels.as_chunks::<4>().0 {
+            assert_eq!(&pixel[..3], &[255, 0, 0]);
+            assert!(pixel[3] > 0 && pixel[3] < 255);
+        }
+    }
+    #[test]
+    fn blur_zero_and_constant_image_preserve_pixels() {
+        let source = Wallpaper { width: 3, height: 2, pixels: Arc::from([40, 80, 120, 255].repeat(6)) };
+        assert_eq!(source.blurred(0), source);
+        assert_eq!(source.blurred(24), source);
+    }
+    #[test]
+    fn blur_spreads_a_bright_pixel_without_changing_size() {
+        let source = Wallpaper { width: 3, height: 1, pixels: Arc::from([0,0,0,255,255,255,255,255,0,0,0,255]) };
+        let blurred = source.blurred(1);
+        assert_eq!((blurred.width, blurred.height), (3, 1));
+        assert!(blurred.pixels[0] > 0);
+        assert!(blurred.pixels[4] < 255);
+        assert_eq!(source.pixels[0], 0);
+    }
 
     #[test]
     fn source_accepts_only_image_basenames() {
@@ -343,7 +456,11 @@ mod tests {
 
     #[test]
     fn cached_backdrop_matches_the_per_frame_composite() {
-        let source = Wallpaper { width: 3, height: 5, pixels: (0..60).map(|index| (index * 41 + 3) as u8).collect() };
+        let source = Wallpaper {
+            width: 3,
+            height: 5,
+            pixels: (0..60).map(|index| (index * 41 + 3) as u8).collect(),
+        };
         let alternate = Wallpaper { pixels: Arc::from([80; 60]), ..source.clone() };
         let mut cache = None;
         for (paper, dark, background, height) in [
@@ -375,32 +492,9 @@ mod tests {
                     pixel[3] = 255;
                 }
             }
-            let back = Backdrop::get(&mut cache, paper, &canvas, background, dark);
-            let pixels = canvas.data.as_chunks_mut::<4>().0;
-            for y in 2..height as usize - 1 {
-                for x in 0..width as usize {
-                    let at = y * width as usize + x;
-                    let pixel = &mut pixels[at];
-                    let behind: [u8; 4] = back.pixels[at * 4..at * 4 + 4].try_into().unwrap();
-                    match pixel[3] {
-                        0 => *pixel = behind,
-                        255 => (),
-                        alpha => *pixel = flatten(*pixel, behind, alpha.into()),
-                    }
-                }
-            }
+            Backdrop::get(&mut cache, paper, &canvas, background, dark).paint_rows(&mut canvas, 2..height - 1);
             assert_eq!(canvas.data, expected);
         }
-    }
-
-    #[test]
-    fn a_preview_is_painted_only_on_the_rows_held() {
-        let wallpaper = Wallpaper { width: 2, height: 1, pixels: Arc::from([10, 20, 30, 255, 40, 50, 60, 255]) };
-        let mut canvas = Canvas::band(4, 6, 2..4, 0..4, Rgba::rgb(0, 0, 0));
-        wallpaper.paint_preview(&mut canvas, 1, 4);
-        assert_eq!(canvas.held(), 2..4);
-        assert_eq!(&canvas.data[..4], &[10, 20, 30, 255]);
-        assert_eq!(&canvas.data[4..8], &[10, 20, 30, 255]);
     }
 
     #[test]
@@ -419,8 +513,8 @@ mod tests {
         assert!(wallpaper.width <= MAX_SAVED_WIDTH && wallpaper.height <= MAX_SAVED_HEIGHT);
         assert!(wallpaper.pixels.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255));
         let mut saved = Vec::new();
-        wallpaper.write_png(&mut saved).unwrap();
-        assert_eq!(Wallpaper::decode(&saved, screen).unwrap(), wallpaper);
-        assert!(Wallpaper::decode(&saved[..12], screen).is_err());
+        wallpaper.write_saved("山水.JPG", &mut saved).unwrap();
+        assert_eq!(Wallpaper::read_saved(&saved, screen).unwrap(), ("山水.JPG".into(), wallpaper));
+        assert!(Wallpaper::read_saved(&saved[..4], screen).is_err());
     }
 }

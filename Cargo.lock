@@ -2965,6 +2965,7 @@ dependencies = [
  "skyward-vab",
  "svgtypes",
  "syn 2.0.119",
+ "tempfile",
  "tiny-skia",
  "toml",
  "ttf-parser",

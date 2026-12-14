@@ -53,17 +53,26 @@ pub struct State {
     /// The offline tools: the stopwatch and the countdown.
     pub stopwatch: Stopwatch,
     pub countdown: Countdown,
+    /// How wallpapers are drawn: the folder pictures come from, the
+    /// overlay, card opacity and blur, and their draft while edited.
+    pub appearance: crate::appearance::Appearance,
+    pub appearance_edit: Option<crate::appearance::Editing>,
     /// The wallpaper shown under the pages, once chosen or read from
     /// /metadata; none for the default background.
     pub wallpaper: Option<Wallpaper>,
-    /// The picture the preview page shows, its path and image, while it is
-    /// read to be applied.
-    pub wallpaper_preview: Option<(String, Wallpaper)>,
-    /// Why the last wallpaper chosen was not applied, as the wallpaper page
-    /// says.
-    pub wallpaper_notice: Option<String>,
-    /// The pictures in internal storage's wallpaper folder.
-    pub wallpaper_folder: Folder,
+    /// The wallpaper blurred as its page asks, and the radius it was
+    /// blurred by.
+    pub wallpaper_blurred: Option<(u8, Wallpaper)>,
+    /// The picture the preview page shows while it is read to be applied.
+    pub wallpaper_preview: Option<Wallpaper>,
+    /// Why the picture on the preview page could not be read.
+    pub wallpaper_preview_error: Option<String>,
+    /// The images in the folder chosen for wallpapers, and their thumbnails.
+    pub wallpaper_gallery: Result<crate::gallery::Gallery, String>,
+    pub wallpaper_page: usize,
+    pub wallpaper_thumbnails: Vec<(usize, Option<Wallpaper>)>,
+    /// The file manager is open to choose a wallpaper directory.
+    pub choosing_wallpaper_directory: bool,
     /// The installed applications as the runtime read the package records,
     /// or why it could not.
     pub applications: Result<Vec<skyward_app_records::Package>, String>,
@@ -399,10 +408,16 @@ impl Default for State {
             tool_now: 0,
             stopwatch: Stopwatch::default(),
             countdown: Countdown::default(),
+            appearance: crate::appearance::Appearance::default(),
+            appearance_edit: None,
             wallpaper: None,
+            wallpaper_blurred: None,
             wallpaper_preview: None,
-            wallpaper_notice: None,
-            wallpaper_folder: Folder::new(crate::wallpaper::SOURCE),
+            wallpaper_preview_error: None,
+            wallpaper_gallery: Err("Not loaded".into()),
+            wallpaper_page: 0,
+            wallpaper_thumbnails: Vec::new(),
+            choosing_wallpaper_directory: false,
             applications: Ok(Vec::new()),
             selected_application: 0,
             asking_remove_application: false,
@@ -639,7 +654,6 @@ impl State {
             Screen::ChooseKo(Place::Storage) => &self.ko_storage,
             Screen::ChooseKo(Place::UsbDrive) => &self.ko_drive,
             Screen::PackageFolder => &self.pkg_folder,
-            Screen::Wallpaper => &self.wallpaper_folder,
             other => unreachable!("{other:?} lists no folder"),
         }
     }
@@ -652,7 +666,6 @@ impl State {
             Screen::ChooseKo(Place::Storage) => &mut self.ko_storage,
             Screen::ChooseKo(Place::UsbDrive) => &mut self.ko_drive,
             Screen::PackageFolder => &mut self.pkg_folder,
-            Screen::Wallpaper => &mut self.wallpaper_folder,
             other => unreachable!("{other:?} lists no folder"),
         }
     }

@@ -1562,7 +1562,7 @@ impl<'a> Pages<'a> {
         };
         app.take_settings(kept.held(), named);
         match crate::wallpaper_store::load((w, h)) {
-            Ok(image) => app.state.wallpaper = Some(image),
+            Ok(image) => app.state.wallpaper = image,
             Err(e) => skyward_sys::kmsg(&format!("the wallpaper was not read: {e:#}"))?,
         }
         for what in missing {
@@ -3626,7 +3626,56 @@ impl Pages<'_> {
                 }
             }
             Effect::ReadDir(folder) => list(&mut self.app, folder)?,
-            Effect::ReadWallpapers => list_wallpapers(&mut self.app)?,
+            Effect::StoreImageWallpaper(image) => {
+                if self.fastboot || self.installer.is_some() || self.merger.is_some() || self.eraser.is_some() || self.backuper.is_some() || self.part_worker.is_some() {
+                    self.app.report("Storage is busy; save wallpaper after the current task finishes", now);
+                    return Ok(Vec::new());
+                }
+                match crate::wallpaper_store::save(image.as_ref()) {
+                    Ok(()) => {
+                        let (w, h) = self.surface.size();
+                        self.app.state.wallpaper_blurred = None;
+                        self.app.state.wallpaper = match image { Some(image) => Some(image), None => crate::wallpaper_store::load((w, h)).ok().flatten() };
+                        self.app.refresh();
+                        self.app.report("Wallpaper saved", now);
+                    }
+                    Err(error) => self.app.report(&format!("{error:#}"), now),
+                }
+            }
+            Effect::DecodeWallpaperPreview(path) => {
+                let (w, h) = self.surface.size();
+                let decoded = if self.app.state.data.storage_open() {
+                    crate::wallpaper_store::read_image(Path::new(&path), (w, h)).map_err(|e| format!("{e:#}"))
+                } else {
+                    Err("Decrypt data first".into())
+                };
+                match decoded {
+                    Ok(image) => self.app.state.wallpaper_preview = Some(image),
+                    Err(e) => self.app.state.wallpaper_preview_error = Some(e),
+                }
+                self.app.refresh();
+            }
+            Effect::ReadWallpaperThumbnails => {
+                self.app.state.wallpaper_thumbnails.clear();
+                if self.app.state.data.storage_open() {
+                    let page = self.app.state.wallpaper_page;
+                    let paths = self.app.state.wallpaper_gallery.as_ref().ok().map(|g| g.page(page, 24).to_vec()).unwrap_or_default();
+                    for (offset, path) in paths.iter().enumerate() {
+                        let decoded = crate::wallpaper_store::read_image(path, (128, 128)).map(|image| image.thumbnail(128)).ok();
+                        self.app.state.wallpaper_thumbnails.push((page * 24 + offset, decoded));
+                    }
+                }
+                self.app.refresh();
+            }
+            Effect::ReadWallpaperGallery(directory) => {
+                self.app.state.wallpaper_gallery = if self.app.state.data.storage_open() {
+                    skyward_ui::gallery::read(Path::new(&directory)).map_err(|e| format!("{directory}: {e}"))
+                } else {
+                    Err("Decrypt data first".into())
+                };
+                self.app.refresh();
+                return Ok(vec![Effect::ReadWallpaperThumbnails]);
+            }
             Effect::ReadApplications => {
                 let records = skyward_app_records::loader::installed(self.app.state.data.storage_open()).map_err(|e| format!("{e:#}"));
                 self.app.set_applications(records);
@@ -3639,16 +3688,6 @@ impl Pages<'_> {
                 }
                 let records = skyward_app_records::loader::installed(self.app.state.data.storage_open()).map_err(|e| format!("{e:#}"));
                 self.app.set_applications(records);
-            }
-            Effect::SetWallpaper(source) => {
-                let (w, h) = self.surface.size();
-                let result = crate::wallpaper_store::apply(source.as_deref().map(Path::new), (w, h)).map_err(|e| format!("{e:#}"));
-                self.app.wallpaper_applied(result, now);
-            }
-            Effect::PreviewWallpaper(path) => {
-                let (w, h) = self.surface.size();
-                let image = crate::wallpaper_store::read_image(Path::new(&path), (w, h)).map_err(|e| format!("{e:#}"));
-                self.app.wallpaper_previewed(path, image, now);
             }
             Effect::ReadPlace(place, folder) => list_place(&mut self.app, place, folder)?,
             Effect::ReadKoPlace(place, folder) => list_ko_place(&mut self.app, place, folder)?,

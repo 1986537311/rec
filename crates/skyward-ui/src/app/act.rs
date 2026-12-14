@@ -37,9 +37,6 @@ impl App {
                 if s == Screen::Tools {
                     self.state.tool_now = now;
                 }
-                if s == Screen::Wallpaper {
-                    self.state.wallpaper_notice = None;
-                }
                 if s == Screen::Avb {
                     self.state.avb = None;
                     self.state.avb_notice = None;
@@ -645,6 +642,9 @@ impl App {
             }
             Action::OpenEntry(i) => {
                 let entry = self.state.files.entry(i).clone();
+                if self.state.choosing_wallpaper_directory && !matches!(entry.kind, FileKind::Folder { .. }) {
+                    return Vec::new();
+                }
                 match entry.kind {
                     FileKind::Folder { .. } | FileKind::Link { folder: true, .. } => {
                         let scroll = self.top().1;
@@ -1113,58 +1113,84 @@ impl App {
                 self.row_art = None;
                 self.refresh();
             }
-            Action::WallpaperSet(i) => {
-                let path = if self.state.data.storage_open()
-                    && let Ok(entries) = &self.state.wallpaper_folder.entries
-                    && let Some(entry) = entries.get(i)
-                    && matches!(entry.kind, FileKind::File)
-                    && crate::wallpaper::image_name(&entry.name)
+            Action::ChooseWallpaperDirectory => {
+                self.state.choosing_wallpaper_directory = true;
+                self.state.ticked = None;
+                self.state.clip = None;
+                let directory = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft).directory.clone();
+                self.state.files = Folder::new(&directory);
+                self.open(Screen::Files);
+                return vec![Effect::ReadDir(directory)];
+            }
+            Action::UseWallpaperDirectory => {
+                if self.state.choosing_wallpaper_directory
+                    && self.state.files.entries.is_ok()
+                    && crate::appearance::Appearance::valid_directory(&self.state.files.path)
+                    && let Some(edit) = &mut self.state.appearance_edit
                 {
-                    Some(std::path::Path::new(crate::wallpaper::SOURCE).join(&entry.name).to_string_lossy().into_owned())
-                } else {
-                    None
-                };
-                if let Some(path) = path {
-                    self.state.wallpaper_notice = None;
-                    return vec![Effect::SetWallpaper(Some(path))];
+                    edit.draft.directory = self.state.files.path.clone();
+                    self.state.choosing_wallpaper_directory = false;
+                    self.leave(true);
+                    self.stack.pop();
+                    self.settle_page();
+                    self.refresh();
                 }
             }
-            Action::WallpaperClear => {
-                self.state.wallpaper_notice = None;
-                return vec![Effect::SetWallpaper(None)];
+            Action::CancelWallpaperDirectory => {
+                self.state.choosing_wallpaper_directory = false;
+                self.leave(true);
+                self.stack.pop();
+                self.settle_page();
+                self.refresh();
             }
-            Action::WallpaperReload => return vec![Effect::ReadWallpapers],
-            Action::WallpaperPreview(i) => {
-                let path = if self.state.data.storage_open()
-                    && let Ok(entries) = &self.state.wallpaper_folder.entries
-                    && let Some(entry) = entries.get(i)
-                    && matches!(entry.kind, FileKind::File)
-                    && crate::wallpaper::image_name(&entry.name)
-                {
-                    Some(std::path::Path::new(crate::wallpaper::SOURCE).join(&entry.name).to_string_lossy().into_owned())
-                } else {
-                    None
-                };
-                if let Some(path) = path {
-                    return vec![Effect::PreviewWallpaper(path)];
+            Action::ApplyWallpaperPreview => {
+                if let Some(image) = &self.state.wallpaper_preview {
+                    return vec![Effect::StoreImageWallpaper(Some(image.clone()))];
                 }
             }
-            Action::PreviewFileWallpaper => {
-                if self.state.file.as_ref().is_some_and(|e| matches!(e.kind, FileKind::File) && crate::wallpaper::image_name(&e.name)) {
-                    return vec![Effect::PreviewWallpaper(self.entry_path())];
+            Action::ClearImageWallpaper => return vec![Effect::StoreImageWallpaper(None)],
+            Action::PreviewWallpaperImage(index) => {
+                if let Some(path) = self.state.wallpaper_gallery.as_ref().ok().and_then(|g| g.images.get(index)).cloned() {
+                    self.state.wallpaper_preview = None;
+                    self.state.wallpaper_preview_error = None;
+                    self.open(Screen::WallpaperImagePreview);
+                    return vec![Effect::DecodeWallpaperPreview(path.to_string_lossy().into_owned())];
                 }
             }
-            Action::ApplyFileWallpaper => {
-                if self.state.file.as_ref().is_some_and(|e| matches!(e.kind, FileKind::File) && crate::wallpaper::image_name(&e.name)) {
-                    self.state.wallpaper_notice = None;
-                    return vec![Effect::SetWallpaper(Some(self.entry_path()))];
-                }
+            Action::BrowseWallpaperImages => {
+                let directory = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft).directory.clone();
+                self.state.wallpaper_thumbnails.clear();
+                self.state.wallpaper_page = 0;
+                self.open(Screen::WallpaperGallery);
+                return vec![Effect::ReadWallpaperGallery(directory)];
             }
-            Action::ConfirmWallpaperPreview => {
-                if let Some((path, _)) = &self.state.wallpaper_preview {
-                    self.state.wallpaper_notice = None;
-                    return vec![Effect::SetWallpaper(Some(path.clone()))];
+            Action::WallpaperPage(next) => {
+                let count = self.state.wallpaper_gallery.as_ref().map_or(0, |g| g.images.len());
+                let last = count.saturating_sub(1) / 24;
+                self.state.wallpaper_page = if next { self.state.wallpaper_page.saturating_add(1).min(last) } else { self.state.wallpaper_page.saturating_sub(1) };
+                self.state.wallpaper_thumbnails.clear();
+                self.refresh();
+                return vec![Effect::ReadWallpaperThumbnails];
+            }
+            Action::BeginWallpaperAppearance => {
+                self.state.appearance_edit = Some(crate::appearance::Editing::begin(&self.state.appearance));
+                self.open(Screen::WallpaperAppearance);
+            }
+            Action::SaveWallpaperAppearance => {
+                if let Some(edit) = self.state.appearance_edit.take() {
+                    self.state.appearance = edit.save();
                 }
+                return self.back(now);
+            }
+            Action::CancelWallpaperAppearance => {
+                self.state.appearance_edit = None;
+                return self.back(now);
+            }
+            Action::ResetWallpaperAppearance => {
+                if let Some(edit) = &mut self.state.appearance_edit {
+                    edit.draft.reset_parameters();
+                }
+                self.refresh();
             }
             Action::Unavailable(text) => self.say(text, now),
         }

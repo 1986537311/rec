@@ -268,11 +268,13 @@ pub enum Screen {
     /// The offline tools: a stopwatch and a countdown that keep time while
     /// other pages show.
     Tools,
-    /// The wallpaper page: the pictures in internal storage's wallpaper
-    /// folder, and restoring the default background.
-    Wallpaper,
-    /// One wallpaper picture, scaled over the screen, to apply or leave.
-    WallpaperPreview,
+    /// Wallpaper and appearance: the folder pictures come from, the
+    /// overlay, card opacity and blur, and saving or leaving them.
+    WallpaperAppearance,
+    /// The images in the chosen wallpaper folder.
+    WallpaperGallery,
+    /// One wallpaper image, scaled, to apply or leave.
+    WallpaperImagePreview,
     /// Confirming a copy of the entries ticked in the file manager to a
     /// USB drive, before it is made writable for the copy.
     UsbBackup,
@@ -611,21 +613,30 @@ pub enum Action {
     InstallPackage,
     /// A control of the offline tools page.
     Tool(Tool),
-    /// Set the wallpaper to the picture at this place in the wallpaper
-    /// folder.
-    WallpaperSet(usize),
+    /// Open the wallpaper appearance page, beginning an edit.
+    BeginWallpaperAppearance,
+    /// Browse the images in the chosen wallpaper folder.
+    BrowseWallpaperImages,
+    /// Preview the image at this place in the gallery.
+    PreviewWallpaperImage(usize),
+    /// Apply the image on its preview page.
+    ApplyWallpaperPreview,
     /// Restore the default wallpaper.
-    WallpaperClear,
-    /// Read the wallpaper folder again.
-    WallpaperReload,
-    /// Preview the picture at this place in the wallpaper folder.
-    WallpaperPreview(usize),
-    /// Preview the image the file page shows as a wallpaper.
-    PreviewFileWallpaper,
-    /// Set the image the file page shows as the wallpaper.
-    ApplyFileWallpaper,
-    /// Apply the wallpaper on its preview page.
-    ConfirmWallpaperPreview,
+    ClearImageWallpaper,
+    /// Open the file manager to choose the wallpaper folder.
+    ChooseWallpaperDirectory,
+    /// Use the folder the file manager shows.
+    UseWallpaperDirectory,
+    /// Leave the folder chooser without changing it.
+    CancelWallpaperDirectory,
+    /// Move the wallpaper gallery a page back or on.
+    WallpaperPage(bool),
+    /// Save the appearance being edited.
+    SaveWallpaperAppearance,
+    /// Leave the appearance edit as it was.
+    CancelWallpaperAppearance,
+    /// Put the appearance parameters back to their defaults.
+    ResetWallpaperAppearance,
     /// Copy the entries ticked in the file manager to a USB drive, after
     /// confirming it.
     AskUsbBackup,
@@ -788,16 +799,15 @@ pub enum Effect {
     Unmount(String),
     /// List the folder at this path for the file manager.
     ReadDir(String),
-    /// List the wallpaper pictures in internal storage's wallpaper folder,
-    /// telling them with [`App::set_wallpapers`].
-    ReadWallpapers,
-    /// Set the wallpaper to this picture's path, or restore the default
-    /// background with none; how it went comes back with
-    /// [`App::wallpaper_applied`].
-    SetWallpaper(Option<String>),
-    /// Read this picture as a wallpaper for the preview page, telling it
-    /// with [`App::wallpaper_previewed`].
-    PreviewWallpaper(String),
+    /// Read the wallpaper images in this folder for the gallery, then
+    /// their thumbnails.
+    ReadWallpaperGallery(String),
+    /// Read the wallpaper thumbnails of the gallery page shown.
+    ReadWallpaperThumbnails,
+    /// Read this picture as a wallpaper for the preview page.
+    DecodeWallpaperPreview(String),
+    /// Keep this wallpaper on /metadata, or restore the default with none.
+    StoreImageWallpaper(Option<crate::wallpaper::Wallpaper>),
     /// Read the installed applications from the phone's package records,
     /// telling them with [`App::set_applications`].
     ReadApplications,
@@ -1881,11 +1891,12 @@ impl App {
 
     pub fn theme(&self) -> Theme {
         let w = self.pane_w();
-        if self.state.dark {
-            Theme::dark(w, self.h, self.px_per_dp)
-        } else {
-            Theme::light(w, self.h, self.px_per_dp)
+        let mut theme = if self.state.dark { Theme::dark(w, self.h, self.px_per_dp) } else { Theme::light(w, self.h, self.px_per_dp) };
+        if self.state.wallpaper.is_some() {
+            let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
+            theme.pal.card.a = (u16::from(prefs.card_opacity.min(100)) * 255 / 100) as u8;
         }
+        theme
     }
 
     pub fn screen(&self) -> Screen {
