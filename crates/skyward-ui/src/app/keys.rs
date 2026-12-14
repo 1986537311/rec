@@ -777,7 +777,7 @@ mod tests {
         assert_eq!(ticked, ["init.rc", "vendor"], "the power key ticks the entry lit");
         app.frame(&f, &i);
         light_on(&mut app, &f, &i, Stop::Hit(Action::PickTicked(FileOp::Copy)));
-        for action in [Action::PickTicked(FileOp::Move), Action::DeleteTicked] {
+        for action in [Action::PickTicked(FileOp::Move), Action::AskUsbBackup, Action::DeleteTicked] {
             press(&mut app, Key::VolumeDown, 0);
             assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(action)), "past the entries, the bar's buttons in turn");
         }

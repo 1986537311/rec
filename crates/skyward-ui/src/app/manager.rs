@@ -1132,7 +1132,7 @@ mod tests {
         assert_eq!(&*fr.title, "请选择项目");
         assert_eq!((fr.button, fr.second), (Some((Glyph::TickAll, Action::TickAll)), None), "one button, which ticks them all");
         let bar: Vec<Action> = fr.dock.as_ref().expect("the bar is held at the bottom").hits.iter().map(|h| h.action).collect();
-        assert_eq!(bar, [Action::PickTicked(FileOp::Copy), Action::PickTicked(FileOp::Move), Action::DeleteTicked]);
+        assert_eq!(bar, [Action::PickTicked(FileOp::Copy), Action::PickTicked(FileOp::Move), Action::AskUsbBackup, Action::DeleteTicked]);
         assert!(tap(&mut app, &f, &i, Action::TickEntry(1)).is_empty(), "a row ticks its entry and opens nothing");
         assert_eq!((app.screen(), ticked(&app)), (Screen::Files, vec!["a.zip"]));
         assert_eq!(&*app.frame(&f, &i).title, "已选择 1 项");
@@ -1372,6 +1372,26 @@ mod tests {
             assert_eq!(toast(&app), Some("请先选择项目"), "{action:?}");
             assert_eq!((app.screen(), &app.state.clip, ticked(&app)), (Screen::Files, &None, vec![]), "{action:?}");
         }
+    }
+
+    #[test]
+    fn ticked_entries_are_backed_up_to_usb_after_confirming() {
+        let (f, i) = (fonts(), info());
+        let mut app = ticking(&f, &i);
+        tap(&mut app, &f, &i, Action::TickEntry(1));
+        tap(&mut app, &f, &i, Action::TickEntry(3));
+        assert!(tap(&mut app, &f, &i, Action::AskUsbBackup).is_empty());
+        assert_eq!(app.screen(), Screen::UsbBackup);
+        assert_eq!(app.state.usb_backup.as_deref(), Some(&["/sdcard/Music".to_string(), "/sdcard/b.txt".to_string()][..]));
+        app.state.usb_drive = Some(UsbDrive::Shown);
+        app.refresh();
+        let paths = vec!["/sdcard/Music".to_string(), "/sdcard/b.txt".to_string()];
+        assert_eq!(swipe(&mut app, &f, &i, Confirm::UsbBackup), vec![Effect::PersonalBackup { paths: paths.clone() }]);
+        app.file_job_started(FileTask::PersonalBackup { paths, into: "/mnt/usb/Skyward/FileBackup".into() });
+        assert_eq!((app.screen(), &app.state.ticked), (Screen::FileJob, &None), "the work takes the entries over");
+        app.file_job_ended(JobEnd::Done, 2000);
+        assert_eq!(app.screen(), Screen::Files, "done returns to the folder");
+        assert_eq!(toast(&app), Some("已备份到 USB"));
     }
 
     #[test]
