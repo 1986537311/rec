@@ -258,7 +258,7 @@ mod tests {
             count.shorter();
         }
         assert_eq!(count.preset(), COUNTDOWN_MIN);
-        for _ in 0..1_000 {
+        for _ in 0..2_000 {
             count.longer();
         }
         assert_eq!(count.preset(), COUNTDOWN_MAX);

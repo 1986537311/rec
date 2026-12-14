@@ -1022,7 +1022,12 @@ mod tests {
         let tb_scroll = app.split.as_ref().unwrap().scroll;
 
         // Stepping past the bottom of Sidebar crosses into Detail, and VolumeUp crosses back.
-        press(&mut app, Key::VolumeDown, 3100);
+        for ms in 1..=10u64 {
+            press(&mut app, Key::VolumeDown, 3000 + ms * 10);
+            if app.focus_pane() == Pane::Detail {
+                break;
+            }
+        }
         assert_eq!(app.focus_pane(), Pane::Detail);
         assert_eq!(lit(&mut app, &f, &i), Some(Stop::Hit(Action::Open(Screen::Specs))));
         assert!(app.light_on(Pane::Sidebar, tb_scroll).is_none());

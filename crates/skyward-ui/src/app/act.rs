@@ -1047,6 +1047,10 @@ impl App {
             Action::Tool(tool) => {
                 self.state.tool_now = now;
                 self.state.act_tool(tool, now);
+                // The page draws the new reading at once; no held-row
+                // animation is left to ask for frames of its own.
+                self.row_press = None;
+                self.row_art = None;
                 self.refresh();
             }
             Action::Unavailable(text) => self.say(text, now),
