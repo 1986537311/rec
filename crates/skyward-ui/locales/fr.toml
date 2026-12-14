@@ -434,6 +434,10 @@ ip_address = "Adresse IP"
 subnet_mask = "Masque de sous-réseau"
 router = "Routeur"
 forget = "Oublier le réseau"
+# The row of a kept network's details that joins it again by itself.
+auto_connect = "Connect automatically"
+# The row of the WLAN page that keeps no network any longer.
+forget_all = "Forget all saved networks"
 disconnect = "Se déconnecter"
 saved = "Enregistré"
 saved_networks = "Réseaux enregistrés"

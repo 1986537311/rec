@@ -2378,7 +2378,7 @@ fn joined(stage: Joining) -> Wlan {
 fn kept_networks() -> SavedNetworks {
     let k = |name: &str, security: Security, hidden: bool| {
         let password = Secret(if security == Security::Open { String::new() } else { "skyward2024".into() });
-        Saved { ssid: name.as_bytes().to_vec(), security, password, hidden }
+        Saved { ssid: name.as_bytes().to_vec(), security, password, hidden, auto_connect: true }
     };
     let mut kept = SavedNetworks::default();
     // The last remembered is the first listed.

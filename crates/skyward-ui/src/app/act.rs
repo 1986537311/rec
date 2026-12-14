@@ -747,6 +747,21 @@ impl App {
                 fx.push(Effect::ForgetWlan(ssid));
                 return fx;
             }
+            Action::ToggleAutoConnect => {
+                let ssid = self.state.details.as_ref().expect("auto connect is turned on a network's page").ssid.clone();
+                let on = self.state.saved.get(&ssid).is_some_and(|k| k.auto_connect);
+                self.state.saved.set_auto_connect(&ssid, !on);
+                self.dirty = true;
+                return Vec::new();
+            }
+            Action::ForgetAllNetworks => {
+                let ssids: Vec<Vec<u8>> = self.state.saved.all().iter().map(|k| k.ssid.clone()).collect();
+                self.state.saved.clear();
+                self.state.left.clear();
+                self.state.asked_join = None;
+                self.dirty = true;
+                return ssids.into_iter().map(Effect::ForgetWlan).collect();
+            }
             Action::Rescan => return vec![Effect::ScanWlan],
             Action::AddNetwork => {
                 self.state.adding = Some(Adding { name: Line::default(), security: Security::Open, field: Field::Name, choosing: false });

@@ -43,6 +43,8 @@ pub struct Saved {
     /// No scan saw the network as it was joined: it hides its name, and
     /// answers only a scan that names it.
     pub hidden: bool,
+    /// Whether the recovery joins it again by itself when it is in range.
+    pub auto_connect: bool,
 }
 
 /// The one network kept on its own, as its file holds it: each value as
@@ -55,6 +57,13 @@ struct Kept {
     security: String,
     password: String,
     hidden: bool,
+    #[serde(default = "yes")]
+    auto_connect: bool,
+}
+
+/// What a file written before auto_connect was kept under holds: joined again.
+fn yes() -> bool {
+    true
 }
 
 /// The name a protection is kept under in that file: every protection, not
@@ -108,7 +117,7 @@ impl Saved {
         let kept: Kept = serde_json::from_str(text).context("read the kept network")?;
         let security = kept_named(&kept.security).with_context(|| format!("{} names no protection", kept.security))?;
         ensure!(!kept.ssid.is_empty() && kept.ssid.len() <= SSID_MAX, "the kept network's name is no name a network can have");
-        Ok(Saved { ssid: kept.ssid, security, password: Secret(kept.password), hidden: kept.hidden })
+        Ok(Saved { ssid: kept.ssid, security, password: Secret(kept.password), hidden: kept.hidden, auto_connect: kept.auto_connect })
     }
 
     /// The one network kept on its own, as its file holds it.
@@ -119,6 +128,7 @@ impl Saved {
             security: kept_name(self.security).to_string(),
             password: self.password.0.clone(),
             hidden: self.hidden,
+            auto_connect: self.auto_connect,
         };
         serde_json::to_string_pretty(&kept).expect("a kept network always makes JSON") + "\n"
     }
@@ -147,6 +157,8 @@ struct Entry {
     password: String,
     #[serde(default)]
     hidden: bool,
+    #[serde(default = "yes")]
+    auto_connect: bool,
 }
 
 impl SavedNetworks {
@@ -162,7 +174,7 @@ impl SavedNetworks {
             if ssid.is_empty() || ssid.len() > SSID_MAX || networks.iter().any(|n| n.ssid == ssid) {
                 continue;
             }
-            networks.push(Saved { ssid, security, password: Secret(entry.password), hidden: entry.hidden });
+            networks.push(Saved { ssid, security, password: Secret(entry.password), hidden: entry.hidden, auto_connect: entry.auto_connect });
         }
         Ok(SavedNetworks { networks })
     }
@@ -174,6 +186,7 @@ impl SavedNetworks {
             security: SECURITIES.iter().find(|(s, _)| *s == n.security).expect("a network kept is one the recovery joins").1.to_string(),
             password: n.password.0.clone(),
             hidden: n.hidden,
+            auto_connect: n.auto_connect,
         };
         let file = File { networks: self.networks.iter().map(entry).collect() };
         serde_json::to_string_pretty(&file).expect("networks always make JSON") + "\n"
@@ -206,11 +219,27 @@ impl SavedNetworks {
         self.networks.retain(|n| n.ssid != ssid);
     }
 
+    /// Join the network named `ssid` again by itself, or no longer.
+    pub fn set_auto_connect(&mut self, ssid: &[u8], on: bool) -> bool {
+        match self.networks.iter_mut().find(|n| n.ssid == ssid) {
+            Some(n) => {
+                n.auto_connect = on;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Keep no network any longer.
+    pub fn clear(&mut self) {
+        self.networks.clear();
+    }
+
     /// The network to join with no one asking, of those `found` in range:
     /// the one joined last of those kept, but for the ones `left`, which
     /// are not joined again by themselves.
     pub fn pick<'a>(&'a self, found: &'a [Network], left: &[Vec<u8>]) -> Option<(&'a Saved, &'a Network)> {
-        self.networks.iter().filter(|n| !left.contains(&n.ssid)).find_map(|n| found.iter().find(|f| f.ssid == n.ssid && n.fits(f.security)).map(|f| (n, f)))
+        self.networks.iter().filter(|n| n.auto_connect && !left.contains(&n.ssid)).find_map(|n| found.iter().find(|f| f.ssid == n.ssid && n.fits(f.security)).map(|f| (n, f)))
     }
 
     /// The names of the networks kept that hide theirs, which a scan has
@@ -226,7 +255,7 @@ mod tests {
     use crate::wlan::Bands;
 
     fn saved(name: &[u8], security: Security, password: &str) -> Saved {
-        Saved { ssid: name.to_vec(), security, password: Secret(password.into()), hidden: false }
+        Saved { ssid: name.to_vec(), security, password: Secret(password.into()), hidden: false, auto_connect: true }
     }
 
     fn found(name: &[u8], security: Security) -> Network {
@@ -347,7 +376,7 @@ mod tests {
     }
 
     fn one_kept() -> Saved {
-        Saved { ssid: b"Home\xffNet".to_vec(), security: Security::PskSae, password: Secret("secret12".into()), hidden: true }
+        Saved { ssid: b"Home\xffNet".to_vec(), security: Security::PskSae, password: Secret("secret12".into()), hidden: true, auto_connect: true }
     }
 
     #[test]

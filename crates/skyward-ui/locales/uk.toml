@@ -437,6 +437,10 @@ ip_address = "IP-адреса"
 subnet_mask = "Маска підмережі"
 router = "Маршрутизатор"
 forget = "Забути мережу"
+# The row of a kept network's details that joins it again by itself.
+auto_connect = "Connect automatically"
+# The row of the WLAN page that keeps no network any longer.
+forget_all = "Forget all saved networks"
 disconnect = "Від’єднатися"
 saved = "Збережено"
 saved_networks = "Збережені мережі"

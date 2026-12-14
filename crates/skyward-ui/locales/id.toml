@@ -428,6 +428,10 @@ ip_address = "Alamat IP"
 subnet_mask = "Subnet mask"
 router = "Router"
 forget = "Lupakan jaringan"
+# The row of a kept network's details that joins it again by itself.
+auto_connect = "Connect automatically"
+# The row of the WLAN page that keeps no network any longer.
+forget_all = "Forget all saved networks"
 disconnect = "Putuskan sambungan"
 saved = "Tersimpan"
 saved_networks = "Jaringan tersimpan"

@@ -428,6 +428,10 @@ ip_address = "IP 位址"
 subnet_mask = "子網路遮罩"
 router = "路由器"
 forget = "刪除網路"
+# The row of a kept network's details that joins it again by itself.
+auto_connect = "自動連線"
+# The row of the WLAN page that keeps no network any longer.
+forget_all = "忘記全部已儲存的網路"
 disconnect = "中斷連線"
 saved = "已儲存"
 saved_networks = "已儲存的網路"

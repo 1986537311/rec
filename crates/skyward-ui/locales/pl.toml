@@ -437,6 +437,10 @@ ip_address = "Adres IP"
 subnet_mask = "Maska podsieci"
 router = "Router"
 forget = "Zapomnij sieć"
+# The row of a kept network's details that joins it again by itself.
+auto_connect = "Connect automatically"
+# The row of the WLAN page that keeps no network any longer.
+forget_all = "Forget all saved networks"
 disconnect = "Rozłącz"
 saved = "Zapisana"
 saved_networks = "Zapisane sieci"

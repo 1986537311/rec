@@ -404,7 +404,7 @@ impl Station {
         // by hand may; one that hid it before still does, though a scan
         // that asked for it by name has found it.
         let seen = self.running.as_ref().is_some_and(|r| r.found.iter().any(|b| b.ssid == ssid));
-        let with = Saved { ssid: ssid.clone(), security, password: Secret(password), hidden: hidden || !seen };
+        let with = Saved { ssid: ssid.clone(), security, password: Secret(password), hidden: hidden || !seen, auto_connect: true };
         let mut joined = Joined { ssid, name, security, stage: Stage::Joining };
         match self.join(&with) {
             Ok(()) => {

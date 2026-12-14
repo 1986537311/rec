@@ -416,7 +416,7 @@ mod tests {
     }
 
     fn kept(name: &str, password: &str) -> Saved {
-        Saved { ssid: name.as_bytes().to_vec(), security: Security::Psk, password: Secret(password.into()), hidden: false }
+        Saved { ssid: name.as_bytes().to_vec(), security: Security::Psk, password: Secret(password.into()), hidden: false, auto_connect: true }
     }
 
     /// The WLAN on with `networks` in range and none chosen.

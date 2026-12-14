@@ -515,6 +515,10 @@ pub enum Action {
     /// Keep the network the details page shows no longer, and leave it
     /// where it is the one joined.
     ForgetNetwork,
+    /// Join the network the details page shows again by itself, or no longer.
+    ToggleAutoConnect,
+    /// Keep no network any longer, and leave the one joined.
+    ForgetAllNetworks,
     /// Look for the networks in range again.
     Rescan,
     /// Open the page that adds a network by hand.

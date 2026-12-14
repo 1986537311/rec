@@ -428,6 +428,10 @@ ip_address = "IP アドレス"
 subnet_mask = "サブネットマスク"
 router = "ルーター"
 forget = "ネットワークを削除"
+# The row of a kept network's details that joins it again by itself.
+auto_connect = "Connect automatically"
+# The row of the WLAN page that keeps no network any longer.
+forget_all = "Forget all saved networks"
 disconnect = "接続を解除"
 saved = "保存済み"
 saved_networks = "保存済みネットワーク"

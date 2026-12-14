@@ -3720,6 +3720,12 @@ pub fn wlan(cx: &Ctx) -> Frame {
             }
         }
     }
+    if !s.saved.all().is_empty() {
+        let all = Row::new(l.pick(texts::wlan::FORGET_ALL)).tint(t.pal.danger).trail(Trail::None);
+        let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &[all]);
+        out.extend(hits(&list.rows, &[Action::ForgetAllNetworks]));
+        y = list.bottom;
+    }
     Frame::new(t, fit(c, t, y), out, l.pick(texts::page::WLAN), top)
 }
 
@@ -3817,10 +3823,11 @@ pub fn wlan_network(cx: &Ctx) -> Frame {
             false => vec![detail(Outline::Info, l.pick(texts::wlan::STATUS), l.pick(texts::wlan::OUT_OF_RANGE).to_string()), security],
         };
         let mut y = widgets::detail_grid(&mut c, t, f, y, &items);
-        if s.saved.of(network).is_some() {
-            let forget = widgets::list(&mut c, t, f, y + t.m.card_gap, &[forget]);
-            out.extend(hits(&forget.rows, &[Action::ForgetNetwork]));
-            y = forget.bottom;
+        if let Some(saved) = s.saved.of(network) {
+            let auto = Row::new(l.pick(texts::wlan::AUTO_CONNECT)).trail(Trail::Switch(saved.auto_connect));
+            let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &[auto, forget]);
+            out.extend(hits(&list.rows, &[Action::ToggleAutoConnect, Action::ForgetNetwork]));
+            y = list.bottom;
         }
         return Frame::new(t, fit(c, t, y), out, title, top);
     };
@@ -3850,7 +3857,14 @@ pub fn wlan_network(cx: &Ctx) -> Frame {
     // A network kept can be left and stay kept; forgetting it leaves it
     // too.
     let (rows, picks) = match s.saved.get(&network.ssid) {
-        Some(_) => (vec![Row::new(l.pick(texts::wlan::DISCONNECT)).tint(t.pal.accent).trail(Trail::None), forget], vec![Action::LeaveNetwork, Action::ForgetNetwork]),
+        Some(saved) => (
+            vec![
+                Row::new(l.pick(texts::wlan::AUTO_CONNECT)).trail(Trail::Switch(saved.auto_connect)),
+                Row::new(l.pick(texts::wlan::DISCONNECT)).tint(t.pal.accent).trail(Trail::None),
+                forget,
+            ],
+            vec![Action::ToggleAutoConnect, Action::LeaveNetwork, Action::ForgetNetwork],
+        ),
         None => (vec![forget], vec![Action::ForgetNetwork]),
     };
     let leave = widgets::list(&mut c, t, f, y + t.m.card_gap, &rows);
