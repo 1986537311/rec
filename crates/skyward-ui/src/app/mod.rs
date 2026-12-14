@@ -1701,9 +1701,6 @@ pub struct App {
     /// How the page showed on the last frame, while it can be drawn so
     /// again: until it is rendered anew.
     shown: Option<View>,
-    /// The wallpaper prepared for the panel's size and the theme showing,
-    /// kept between frames.
-    wallpaper_backdrop: Option<crate::wallpaper::Backdrop>,
     /// A page sliding in over the page left, or off over the page gone
     /// back to.
     turn: Option<Turn>,
@@ -1799,7 +1796,6 @@ impl App {
             row_press: None,
             row_art: None,
             shown: None,
-            wallpaper_backdrop: None,
             turn: None,
             layer: None,
             stale: Vec::new(),
