@@ -91,6 +91,8 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Tools => tools(cx),
         Screen::Wallpaper => wallpaper(cx),
         Screen::UsbBackup => usb_backup(cx),
+        Screen::Applications => applications(cx),
+        Screen::ApplicationDetail => application_detail(cx),
         Screen::Root => root(cx),
         Screen::KernelSu => kernel_su(cx),
         Screen::KernelSuKmi => kernel_su_kmi(cx),
@@ -169,6 +171,7 @@ pub fn confirm_label(which: Confirm, s: &State) -> (&'static str, bool) {
         }
         Confirm::DeleteEntry | Confirm::DeleteEntries | Confirm::DeleteBackup => (confirm::DELETE, true),
         Confirm::UsbBackup => (texts::personal_backup::CONFIRM, false),
+        Confirm::RemoveApplication => (texts::app_management::REMOVE_SWIPE, true),
         Confirm::Install => (confirm::INSTALL, false),
         Confirm::InstallWipe => (confirm::INSTALL_AND_WIPE, true),
         Confirm::RunScript => (confirm::INSTALL, true),
@@ -301,7 +304,26 @@ pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
     } else {
         opens.iter().position(|open| active.is_some_and(|a| *open == Some(Action::Open(a)))).map(|k| k + 1)
     };
-    let card = widgets::device_card_active(&mut c, t, f, y, &i.model, &sub, &rows, card_active);
+    // The strip of readings under the phone's name: the slot the recovery
+    // runs from, the data partition's state, the room left on it and the
+    // battery's level, each as the stock settings home shows them.
+    let unknown = l.pick(texts::home::stats::UNKNOWN);
+    let stats = [
+        widgets::Stat {
+            value: i.slot.map(|s| s.letter().to_string()).unwrap_or_else(|| unknown.to_string()),
+            caption: l.pick(texts::home::stats::SLOT),
+        },
+        widgets::Stat { value: fmt::data(l, &cx.state.data).to_string(), caption: l.pick(texts::home::stats::DATA) },
+        widgets::Stat {
+            value: i.storage.as_ref().and_then(|st| st.free).map(fmt::bytes).unwrap_or_else(|| unknown.to_string()),
+            caption: l.pick(texts::home::stats::FREE),
+        },
+        widgets::Stat {
+            value: i.battery.as_ref().map(|b| format!("{}%", b.level)).unwrap_or_else(|| unknown.to_string()),
+            caption: i.battery.as_ref().map(|b| fmt::charge(l, b.charge)).unwrap_or(l.pick(texts::home::stats::NO_BATTERY)),
+        },
+    ];
+    let card = widgets::device_card_active(&mut c, t, f, y, &i.model, &sub, &stats, &rows, card_active);
     out.push(Hit { rect: card.rows[0], action: Action::Open(Screen::About) });
     out.extend(card.rows[1..].iter().zip(&opens).filter_map(|(&rect, open)| open.map(|action| Hit { rect, action })));
     y = card.bottom + t.m.card_gap;
@@ -2506,6 +2528,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
     let top = t.m.content_top;
     let mut rows = vec![
         Row::new(l.pick(texts::page::FILES)).icon(BLUE, Icon::Folder),
+        Row::new(l.pick(texts::app_management::TITLE)).icon(BLUE, Icon::Layers),
         Row::new(l.pick(texts::page::TERMINAL)).icon(SLATE, Icon::Terminal),
         Row::new(l.pick(texts::page::RELABEL)).icon(PURPLE, Icon::Shield),
         Row::new(l.pick(texts::page::FILESYSTEMS)).icon(RED, Icon::Mount),
@@ -2514,6 +2537,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
     ];
     let mut opens = vec![
         Action::Open(Screen::Files),
+        Action::Open(Screen::Applications),
         Action::Open(Screen::Terminal),
         Action::Open(Screen::Relabel),
         Action::Open(Screen::Filesystems),
@@ -4436,6 +4460,125 @@ pub fn usb_backup(cx: &Ctx) -> Frame {
         }
     }
     Frame::new(t, c, out, l.pick(texts::page::USB_BACKUP), top)
+}
+
+/// What an application's category is called on its list and detail pages.
+fn application_category(l: Lang, category: &skyward_app_records::Category) -> &'static str {
+    use skyward_app_records::Category;
+    l.pick(match category {
+        Category::System => texts::app_management::SYSTEM,
+        Category::User => texts::app_management::USER,
+        Category::Unknown => texts::app_management::UNKNOWN_CATEGORY,
+    })
+}
+
+/// The installed applications: category tabs with counts, a page of the
+/// chosen category at a time, and the way to each one's detail page.
+pub fn applications(cx: &Ctx) -> Frame {
+    use skyward_app_records::Category;
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let entries = match &s.applications {
+        Ok(entries) => entries,
+        Err(why) => {
+            let y = widgets::footnote(&mut c, t, f, top, why);
+            return Frame::new(t, fit(c, t, y), Vec::new(), l.pick(texts::app_management::TITLE), top);
+        }
+    };
+    let counts = [
+        entries.len(),
+        entries.iter().filter(|e| e.category == Category::User).count(),
+        entries.iter().filter(|e| e.category == Category::System).count(),
+        entries.iter().filter(|e| e.category == Category::Unknown).count(),
+    ];
+    let labels = [
+        l.pick(texts::app_management::ALL),
+        l.pick(texts::app_management::USER_APPS),
+        l.pick(texts::app_management::SYSTEM_APPS),
+        l.pick(texts::app_management::UNKNOWN_APPS),
+    ];
+    let titles: Vec<String> = labels.iter().zip(counts).map(|(name, count)| format!("{name} ({count})")).collect();
+    let rows: Vec<Row> = titles.iter().map(|title| Row::new(title)).collect();
+    let tabs = widgets::list(&mut c, t, f, top, &rows);
+    let actions: Vec<Action> = (0..4).map(Action::ApplicationFilter).collect();
+    let mut out = hits(&tabs.rows, &actions);
+    let selected: Vec<_> = entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| match s.application_filter {
+            1 => entry.category == Category::User,
+            2 => entry.category == Category::System,
+            3 => entry.category == Category::Unknown,
+            _ => true,
+        })
+        .collect();
+    let pages = selected.len().div_ceil(30).max(1);
+    let page = s.application_page.min(pages - 1);
+    let subset: Vec<_> = selected.iter().skip(page * 30).take(30).collect();
+    let rows: Vec<Row> = subset.iter().map(|(_, entry)| Row::new(entry.label.as_deref().unwrap_or(&entry.name)).subtitle(&entry.name)).collect();
+    let status = format!("{} / {} · {}", page + 1, pages, selected.len());
+    let y = widgets::footnote(&mut c, t, f, tabs.bottom, &status);
+    let controls = widgets::list(
+        &mut c,
+        t,
+        f,
+        y,
+        &[
+            Row::new(l.pick(texts::app_management::PREVIOUS_PAGE)),
+            Row::new(l.pick(texts::app_management::NEXT_PAGE)),
+        ],
+    );
+    if page > 0 {
+        out.push(Hit { rect: controls.rows[0], action: Action::ApplicationPage(false) });
+    }
+    if page + 1 < pages {
+        out.push(Hit { rect: controls.rows[1], action: Action::ApplicationPage(true) });
+    }
+    let mut bottom = controls.bottom;
+    if !rows.is_empty() {
+        let list = widgets::list(&mut c, t, f, controls.bottom + t.m.card_gap, &rows);
+        let actions: Vec<Action> = subset.iter().map(|(index, _)| Action::ApplicationDetail(*index)).collect();
+        out.extend(hits(&list.rows, &actions));
+        bottom = list.bottom;
+    }
+    Frame::new(t, fit(c, t, bottom), out, l.pick(texts::app_management::TITLE), top)
+}
+
+/// One application's record: its package, version, installation path and
+/// category, with opening its installation folder and removing its files.
+pub fn application_detail(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let mut bottom = top;
+    let mut out = Vec::new();
+    if let Some(entry) = s.applications.as_ref().ok().and_then(|entries| entries.get(s.selected_application)) {
+        let facts = [
+            (l.pick(texts::app_management::PACKAGE), entry.name.clone()),
+            (l.pick(texts::app_management::VERSION), entry.version.clone()),
+            (l.pick(texts::app_management::CODE_PATH), entry.code_path.clone()),
+            (l.pick(texts::app_management::CATEGORY), application_category(l, &entry.category).to_string()),
+        ];
+        bottom = widgets::info_card(&mut c, t, f, top, &facts);
+        let mut rows = vec![Row::new(l.pick(texts::app_management::OPEN_DIRECTORY))];
+        let mut actions = vec![Action::OpenApplicationDirectory];
+        if entry.category == skyward_app_records::Category::User {
+            rows.push(Row::new(l.pick(texts::app_management::FORCE_REMOVE)));
+            actions.push(Action::AskRemoveApplication);
+        }
+        let controls = widgets::list(&mut c, t, f, bottom + t.m.card_gap, &rows);
+        out.extend(hits(&controls.rows, &actions));
+        bottom = controls.bottom;
+        if s.asking_remove_application && entry.category == skyward_app_records::Category::User {
+            bottom = widgets::footnote(&mut c, t, f, bottom, l.pick(texts::app_management::REMOVE_NOTE));
+            let (label, danger) = confirm_label(Confirm::RemoveApplication, s);
+            let track = widgets::confirm(&mut c, t, f, bottom + t.m.dp(24.0), label, danger, s.confirm);
+            out.push(Hit { rect: track, action: Action::Confirm(Confirm::RemoveApplication) });
+            bottom = track.y + track.h;
+        }
+    }
+    Frame::new(t, fit(c, t, bottom), out, l.pick(texts::app_management::DETAIL_TITLE), top)
 }
 
 /// Copying, moving or deleting: how far it has come and a way to stop it,

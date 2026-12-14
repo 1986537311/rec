@@ -342,6 +342,53 @@ impl App {
                     self.open(Screen::UsbBackup);
                 }
             }
+            Action::ApplicationFilter(filter) => {
+                self.state.application_filter = filter.min(3);
+                self.state.application_page = 0;
+                self.top_mut().1 = 0.0;
+                self.refresh();
+            }
+            Action::ApplicationPage(next) => {
+                if next {
+                    self.state.application_page = self.state.application_page.saturating_add(1);
+                } else {
+                    self.state.application_page = self.state.application_page.saturating_sub(1);
+                }
+                self.top_mut().1 = 0.0;
+                self.refresh();
+            }
+            Action::ApplicationDetail(index) => {
+                if self.state.applications.as_ref().is_ok_and(|rows| index < rows.len()) {
+                    self.state.asking_remove_application = false;
+                    self.state.selected_application = index;
+                    self.open(Screen::ApplicationDetail);
+                }
+            }
+            Action::OpenApplicationDirectory => {
+                if let Some(entry) = self.state.applications.as_ref().ok().and_then(|rows| rows.get(self.state.selected_application)) {
+                    let path = std::path::Path::new(&entry.code_path);
+                    let folder = if path.extension().is_some_and(|ext| ext == "apk") { path.parent().unwrap_or(path) } else { path };
+                    let folder = folder.to_string_lossy().into_owned();
+                    self.state.files = Folder::new(&folder);
+                    self.state.file = None;
+                    self.open(Screen::Files);
+                    return vec![Effect::ReadDir(folder)];
+                }
+            }
+            Action::AskRemoveApplication => {
+                if self
+                    .state
+                    .applications
+                    .as_ref()
+                    .ok()
+                    .and_then(|rows| rows.get(self.state.selected_application))
+                    .is_some_and(|row| row.category == skyward_app_records::Category::User)
+                {
+                    self.state.asking_remove_application = true;
+                    self.state.confirm = 0.0;
+                    self.refresh();
+                }
+            }
             // A folder cannot go inside itself, and entries moved to the
             // folder they are in stay put: they stay picked for another
             // folder.
@@ -1536,6 +1583,17 @@ impl App {
                     && !paths.is_empty()
                 {
                     fx.push(Effect::PersonalBackup { paths });
+                }
+            }
+            Confirm::RemoveApplication => {
+                if self.screen() == Screen::ApplicationDetail && self.state.asking_remove_application {
+                    if let Some(row) = self.state.applications.as_ref().ok().and_then(|rows| rows.get(self.state.selected_application)) {
+                        if row.category == skyward_app_records::Category::User {
+                            fx.push(Effect::RemoveApplication(row.name.clone(), row.code_path.clone()));
+                        }
+                    }
+                    self.state.asking_remove_application = false;
+                    self.refresh();
                 }
             }
             // The partition has to be open; whether its users have unlocked

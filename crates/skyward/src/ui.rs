@@ -1562,7 +1562,7 @@ impl<'a> Pages<'a> {
         };
         app.take_settings(kept.held(), named);
         match crate::wallpaper_store::load((w, h)) {
-            Ok(image) => app.state.wallpaper = image,
+            Ok(image) => app.state.wallpaper = Some(image),
             Err(e) => skyward_sys::kmsg(&format!("the wallpaper was not read: {e:#}"))?,
         }
         for what in missing {
@@ -3627,6 +3627,19 @@ impl Pages<'_> {
             }
             Effect::ReadDir(folder) => list(&mut self.app, folder)?,
             Effect::ReadWallpapers => list_wallpapers(&mut self.app)?,
+            Effect::ReadApplications => {
+                let records = skyward_app_records::loader::installed(self.app.state.data.storage_open()).map_err(|e| format!("{e:#}"));
+                self.app.set_applications(records);
+            }
+            Effect::RemoveApplication(name, path) => {
+                let result = skyward_app_records::quarantine::force_remove(&name, &path);
+                match result {
+                    Ok(()) => self.app.report("Installation files removed; this is not a normal uninstall, and Android handles app state after reboot", now),
+                    Err(e) => self.app.report(&format!("{e:#}"), now),
+                }
+                let records = skyward_app_records::loader::installed(self.app.state.data.storage_open()).map_err(|e| format!("{e:#}"));
+                self.app.set_applications(records);
+            }
             Effect::SetWallpaper(source) => {
                 let (w, h) = self.surface.size();
                 let result = crate::wallpaper_store::apply(source.as_deref().map(Path::new), (w, h)).map_err(|e| format!("{e:#}"));

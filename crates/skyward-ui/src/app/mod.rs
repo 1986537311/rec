@@ -274,6 +274,12 @@ pub enum Screen {
     /// Confirming a copy of the entries ticked in the file manager to a
     /// USB drive, before it is made writable for the copy.
     UsbBackup,
+    /// The installed applications, read from the package records, to look
+    /// at and filter.
+    Applications,
+    /// One installed application: its record, opening its folder, and
+    /// removing its installation files.
+    ApplicationDetail,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -303,6 +309,8 @@ pub enum Confirm {
     DeleteEntries,
     /// Copy the entries ticked in the file manager to a USB drive.
     UsbBackup,
+    /// Remove the installation files of the application on its detail page.
+    RemoveApplication,
     /// Delete the backup the restore page shows.
     DeleteBackup,
     /// Install the update that waits to be agreed to.
@@ -608,9 +616,27 @@ pub enum Action {
     WallpaperClear,
     /// Read the wallpaper folder again.
     WallpaperReload,
+    /// Read the installed applications from the phone's package records,
+    /// telling them with [`App::set_applications`].
+    ReadApplications,
+    /// Remove the installation files at this path of the application named,
+    /// telling how it went with [`App::report`] and reading the applications
+    /// again.
+    RemoveApplication(String, String),
     /// Copy the entries ticked in the file manager to a USB drive, after
     /// confirming it.
     AskUsbBackup,
+    /// Open the detail page of the application at this place in the list.
+    ApplicationDetail(usize),
+    /// Open the folder the selected application is installed in.
+    OpenApplicationDirectory,
+    /// Ask to remove the selected application's installation files.
+    AskRemoveApplication,
+    /// Show only applications of this category: 0 all, 1 user, 2 system,
+    /// 3 unknown.
+    ApplicationFilter(u8),
+    /// Move the applications list a page back or on.
+    ApplicationPage(bool),
     /// A control whose work is not wired up yet; touching it says so.
     Unavailable(&'static str),
 }

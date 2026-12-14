@@ -473,6 +473,7 @@ impl App {
             Screen::Logs => vec![Effect::ReadLogSources],
             Screen::Wallpaper if self.state.data.storage_open() => vec![Effect::ReadWallpapers],
             Screen::Wallpaper => Vec::new(),
+            Screen::Applications => vec![Effect::ReadApplications],
             Screen::Files => {
                 self.state.files_query.clear();
                 self.state.files_search = false;

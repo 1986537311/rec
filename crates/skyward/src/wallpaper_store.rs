@@ -13,12 +13,13 @@ const DIRECTORY: &str = "/metadata/skyward";
 const FILE: &str = "/metadata/skyward/wallpaper.png";
 const TEMP: &str = "/metadata/skyward/wallpaper.png.new";
 
-/// Read the wallpaper kept at the next start, if one is kept and reads.
-pub fn load(screen: (u32, u32)) -> Result<Option<Wallpaper>> {
+/// Read the wallpaper kept at the next start, or the built-in default one
+/// when no picture is kept.
+pub fn load(screen: (u32, u32)) -> Result<Wallpaper> {
     match fs::metadata(FILE) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Wallpaper::default_for(screen),
         Err(e) => Err(e).context("read saved wallpaper"),
-        Ok(_) => Ok(Some(read_image(Path::new(FILE), screen)?)),
+        Ok(_) => read_image(Path::new(FILE), screen),
     }
 }
 
@@ -71,5 +72,8 @@ pub fn apply(source: Option<&Path>, screen: (u32, u32)) -> Result<Option<Wallpap
     let restored = skyward_vab::metadata_writable(false).context("restore wallpaper storage read-only");
     wrote?;
     restored?;
-    Ok(image)
+    match image {
+        Some(image) => Ok(Some(image)),
+        None => Ok(Some(Wallpaper::default_for(screen)?)),
+    }
 }

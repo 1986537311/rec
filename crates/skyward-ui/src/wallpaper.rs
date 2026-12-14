@@ -22,6 +22,9 @@ const MAX_EDGE: u32 = 8192;
 /// The largest size a wallpaper is kept at across and down.
 const MAX_SAVED_WIDTH: u32 = 720;
 const MAX_SAVED_HEIGHT: u32 = 1600;
+/// The built-in wallpaper shown until a picture is chosen, and again after
+/// the default is restored, cropped to the phones' tall screens.
+const DEFAULT_IMAGE: &[u8] = include_bytes!("../../../assets/default-wallpaper.jpg");
 
 /// A wallpaper picture, kept as RGBA8 rows scaled to cover the screen it
 /// was chosen for.
@@ -61,6 +64,11 @@ fn check_size(width: u32, height: u32) -> Result<()> {
 }
 
 impl Wallpaper {
+    /// The built-in default wallpaper for a screen of 'screen' pixels.
+    pub fn default_for(screen: (u32, u32)) -> Result<Self> {
+        Self::decode(DEFAULT_IMAGE, screen).context("decode the default wallpaper")
+    }
+
     /// Decode a JPEG or PNG picture 'bytes' for a screen of 'screen'
     /// pixels, scaling it to cover the screen and keeping it within
     /// MAX_SAVED_WIDTH × MAX_SAVED_HEIGHT.
@@ -342,6 +350,14 @@ mod tests {
             }
             assert_eq!(canvas.data, expected);
         }
+    }
+
+    #[test]
+    fn the_default_wallpaper_covers_a_phone_screen() {
+        let screen = (1440, 3200);
+        let wallpaper = Wallpaper::default_for(screen).unwrap();
+        assert_eq!((wallpaper.width, wallpaper.height), (MAX_SAVED_WIDTH, MAX_SAVED_HEIGHT));
+        assert!(wallpaper.pixels.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255));
     }
 
     #[test]

@@ -534,6 +534,22 @@ impl App {
         self.show_folder(Screen::Files, folder, files, listed);
     }
 
+    /// The runtime read the installed applications, or could not: the
+    /// applications page shows them, keeping the selected entry in range.
+    pub fn set_applications(&mut self, rows: Result<Vec<skyward_app_records::Package>, String>) {
+        if let Ok(list) = &rows {
+            if self.state.selected_application >= list.len() {
+                self.state.selected_application = list.len().saturating_sub(1);
+            }
+            if list.is_empty() {
+                self.state.selected_application = 0;
+                self.state.asking_remove_application = false;
+            }
+        }
+        self.state.applications = rows;
+        self.refresh();
+    }
+
     /// The runtime listed internal storage's wallpaper folder at `listed`,
     /// in Unix seconds, or could not: it becomes the folder the wallpaper
     /// page lists, holding only JPEG and PNG pictures.

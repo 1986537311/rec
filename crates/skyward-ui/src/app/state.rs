@@ -61,6 +61,18 @@ pub struct State {
     pub wallpaper_notice: Option<String>,
     /// The pictures in internal storage's wallpaper folder.
     pub wallpaper_folder: Folder,
+    /// The installed applications as the runtime read the package records,
+    /// or why it could not.
+    pub applications: Result<Vec<skyward_app_records::Package>, String>,
+    /// The application the detail page shows, by its place in the list.
+    pub selected_application: usize,
+    /// Removing the selected application's installation files was asked for.
+    pub asking_remove_application: bool,
+    /// The category the applications page shows: 0 all, 1 user, 2 system,
+    /// 3 unknown.
+    pub application_filter: u8,
+    /// The page of the applications list shown.
+    pub application_page: usize,
     /// How the file manager orders the entries of a folder.
     pub sort: SortKey,
     pub sort_desc: bool,
@@ -387,6 +399,11 @@ impl Default for State {
             wallpaper: None,
             wallpaper_notice: None,
             wallpaper_folder: Folder::new(crate::wallpaper::SOURCE),
+            applications: Ok(Vec::new()),
+            selected_application: 0,
+            asking_remove_application: false,
+            application_filter: 0,
+            application_page: 0,
             sort: SortKey::Name,
             sort_desc: false,
             files_query: Line::default(),
