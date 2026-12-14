@@ -327,10 +327,11 @@ mod tests {
                 }
             }
             let back = Backdrop::get(&mut cache, paper, &canvas, background, dark);
+            let pixels = canvas.data.as_chunks_mut::<4>().0;
             for y in 2..height as usize - 1 {
                 for x in 0..width as usize {
                     let at = y * width as usize + x;
-                    let pixel = &mut canvas.data[at * 4..at * 4 + 4];
+                    let pixel = &mut pixels[at];
                     let behind: [u8; 4] = back.pixels[at * 4..at * 4 + 4].try_into().unwrap();
                     match pixel[3] {
                         0 => *pixel = behind,
