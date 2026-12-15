@@ -134,7 +134,6 @@ fn kept(n: usize) -> Vec<u8> {
 }
 
 // Drawing primitives take geometry plus style as plain arguments.
-#[allow(clippy::too_many_arguments)]
 /// Lay a row of pixels over the row behind it: clear sixteen-pixel runs
 /// pass without touching the destination, solid runs copy whole, and only
 /// mixed runs blend a pixel at a time. Returns whether any pixel landed.
@@ -217,6 +216,8 @@ fn dim_span(dst: &mut [u8], src: &[u8], keep: u32) {
     }
 }
 
+// Drawing primitives take geometry plus style as plain arguments.
+#[allow(clippy::too_many_arguments)]
 impl Canvas {
     pub fn new(w: u32, h: u32) -> Self {
         Self::filled(w, h, Rgba { r: 0, g: 0, b: 0, a: 0 })
