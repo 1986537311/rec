@@ -757,7 +757,7 @@ pub mod kms {
                 lp,
                 power: Power::On,
                 slow: false,
-                hz: mode.vrefresh() as u32,
+                hz: mode.vrefresh(),
                 w,
                 h,
                 order,
