@@ -291,6 +291,7 @@ impl App {
             }
             return;
         }
+        self.paint_fixed_wallpaper(out);
         if self.morph.is_some() {
             let w = self.pane_w();
             let opening = self.turn.as_ref().is_some_and(|t| !t.back);
@@ -436,9 +437,14 @@ impl App {
                 // A page opened shows nothing of itself until its edge comes
                 // in from the right: the page left alone shows.
                 let back = self.turn.as_ref().expect("sliding").back;
+                let wallpaper_on = self.state.wallpaper.is_some();
                 if !back && at >= w as i32 {
                     let left = &self.turn.as_ref().expect("sliding").left;
-                    out.slide(left, left, at, shift, dim, slide_corners);
+                    if wallpaper_on {
+                        out.slide_over(left, left, at, shift, dim, slide_corners);
+                    } else {
+                        out.slide(left, left, at, shift, dim, slide_corners);
+                    }
                 } else {
                     let still = self.frame.as_ref().is_some_and(|fr| fr.hero.is_none());
                     let page = match self.layer.take() {
@@ -454,7 +460,11 @@ impl App {
                     };
                     let turn = self.turn.as_ref().expect("sliding");
                     let (front, behind) = if back { (&turn.left, &page) } else { (&page, &turn.left) };
-                    out.slide(front, behind, at, shift, dim, slide_corners);
+                    if wallpaper_on {
+                        out.slide_over(front, behind, at, shift, dim, slide_corners);
+                    } else {
+                        out.slide(front, behind, at, shift, dim, slide_corners);
+                    }
                     self.layer = Some((view, page));
                 }
             }
@@ -516,10 +526,7 @@ impl App {
             // painted whole, the cards scroll over it, and the version,
             // author and wordmark keep their fade over the picture itself.
             let wallpaper = self.state.wallpaper.as_ref();
-            let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
-            if let Some(original) = wallpaper {
-                let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == prefs.blur).map_or(original, |(_, image)| image);
-                image.paint_page(out, frame.bg, prefs.overlay, out.h);
+            if wallpaper.is_some() {
                 out.overlay_rows(&frame.canvas, offset as i32, offset as i32 + out.h as i32, 0);
                 press_row(out);
             } else {
@@ -551,11 +558,6 @@ impl App {
             // and the page colour past the ends; every pixel is written
             // once.
             let wallpaper_on = self.state.wallpaper.is_some();
-            if let Some(original) = &self.state.wallpaper {
-                let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
-                let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == prefs.blur).map_or(original, |(_, image)| image);
-                image.paint_page(out, frame.bg, prefs.overlay, out.h);
-            }
             let h = out.h as f32;
             let span = frame.rows.as_ref().map(|r| ((r.edges[0] - offset).clamp(0.0, h), (r.bottom() - offset).clamp(0.0, h)));
             let (list_top, list_end) = span.unwrap_or((h, h));
@@ -564,7 +566,7 @@ impl App {
             if first < last {
                 let from = offset as i32 + first as i32;
                 if wallpaper_on {
-                    out.overlay_rows(&frame.canvas, from, from + (last - first) as i32, first as i32);
+                    out.overlay_page_rows(&frame.canvas, from, from + (last - first) as i32, first as i32, frame.bg);
                 } else {
                     out.put_rows(&frame.canvas, from, from + (last - first) as i32, first as i32);
                 }
@@ -596,7 +598,7 @@ impl App {
                         }
                     };
                     if wallpaper_on {
-                        out.overlay_rows(&self.drawn[k].1, 0, self.drawn[k].1.h as i32, (rows.edges[i] - offset) as i32);
+                        out.overlay_page_rows(&self.drawn[k].1, 0, self.drawn[k].1.h as i32, (rows.edges[i] - offset) as i32, frame.bg);
                     } else {
                         out.put(&self.drawn[k].1, (rows.edges[i] - offset) as i32);
                     }
@@ -840,6 +842,17 @@ impl App {
 
     /// The screenshot [`Effect::Screenshot`] asked for went where `saved`
     /// says, or did not, as the system says why.
+    /// Paint the chosen wallpaper once for this frame over the whole
+    /// screen. It fills the screen only: pages draw over it while scrolling
+    /// or sliding, leaving the picture still.
+    fn paint_fixed_wallpaper(&mut self, out: &mut Canvas) {
+        let Some(original) = self.state.wallpaper.as_ref() else { return };
+        let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
+        let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == prefs.blur).map_or(original, |(_, image)| image);
+        let bg = self.theme().pal.bg;
+        image.paint_page(out, bg, prefs.overlay, out.h);
+    }
+
     pub fn screenshot_saved(&mut self, saved: Result<Shot, String>, now: u64) {
         let l = self.state.lang;
         let text = match saved {

@@ -586,6 +586,87 @@ impl Canvas {
         }
     }
 
+    /// Blend held rows of a page canvas over this one, skipping the pixels
+    /// that are its page colour `bg` (and clear ones), so a fixed wallpaper
+    /// underneath shows through and only cards, text and icons land on it.
+    pub fn overlay_page_rows(&mut self, src: &Canvas, from: i32, to: i32, y: i32, bg: Rgba) {
+        assert_eq!(src.w, self.w);
+        assert!(self.whole());
+        let skip = (-from).max(0);
+        let (from, to, y) = (from + skip, to.min(src.h as i32), y + skip);
+        let n = (to - from).max(0);
+        let first = (-y).clamp(0, n);
+        let last = (self.h as i32 - y).clamp(first, n);
+        if first == last {
+            return;
+        }
+        let held = src.held();
+        assert!(held.start as i32 <= from + first && from + last <= held.end as i32);
+        assert_eq!(src.cols(), 0..src.w);
+        let expected = [bg.r, bg.g, bg.b, bg.a];
+        for row in first..last {
+            let at = src.at(0, from + row);
+            for x in 0..self.w as usize {
+                let p = &src.data[at + x * 4..at + x * 4 + 4];
+                if p[3] == 0 || p == expected {
+                    continue;
+                }
+                let dst = (y + row) as usize * self.w as usize * 4 + x * 4;
+                blend_over(&mut self.data[dst..dst + 4], Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, 1.0);
+            }
+        }
+    }
+
+    /// Slide transparent-background page layers over a fixed background
+    /// this canvas already holds, leaving it where both layers are clear.
+    pub fn slide_over(&mut self, front: &Canvas, behind: &Canvas, at: i32, shift: i32, dim: f32, radius: f32) {
+        assert!((front.w, front.h) == (self.w, self.h) && (behind.w, behind.h) == (self.w, self.h));
+        assert!(self.whole() && front.whole() && behind.whole());
+        let (w, h) = (self.w as i32, self.h as i32);
+        let (at, shift) = (at.clamp(0, w), shift.clamp(0, w));
+        let keep = ((1.0 - dim.clamp(0.0, 1.0)) * 256.0).round() as u32;
+        for y in 0..h {
+            for x in 0..w {
+                let k = (y as usize * self.w as usize + x as usize) * 4;
+                let base: [u8; 4] = self.data[k..k + 4].try_into().unwrap();
+                let behind_px = if (x + shift) < w { Some(behind.data[k + shift as usize * 4..k + shift as usize * 4 + 4].try_into().unwrap()) } else { None };
+                let under = |dst: &mut [u8; 4]| {
+                    *dst = base;
+                    if let Some(p) = behind_px {
+                        if p[3] != 0 {
+                            let dimmed = darken(p, keep);
+                            blend_over(dst, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: p[3] }, 1.0);
+                        }
+                    }
+                };
+                let mut out = base;
+                if x < at {
+                    under(&mut out);
+                } else {
+                    let fx = x - at;
+                    let fk = (y as usize * self.w as usize + fx as usize) * 4;
+                    let p: [u8; 4] = front.data[fk..fk + 4].try_into().unwrap();
+                    let cover = front_cover(x, y, at, h, radius);
+                    if cover > 0.0 {
+                        if cover < 1.0 {
+                            let mut rounded = base;
+                            under(&mut rounded);
+                            if p[3] != 0 {
+                                blend_over(&mut rounded, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, cover);
+                            }
+                            out = rounded;
+                        } else if p[3] != 0 {
+                            blend_over(&mut out, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, 1.0);
+                        }
+                    } else {
+                        under(&mut out);
+                    }
+                }
+                self.data[k..k + 4].copy_from_slice(&out);
+            }
+        }
+    }
+
     pub fn put_rows(&mut self, src: &Canvas, from: i32, to: i32, y: i32) {
         assert_eq!(src.w, self.w, "the rows span the canvas");
         assert!(self.whole(), "rows are put on a whole canvas");

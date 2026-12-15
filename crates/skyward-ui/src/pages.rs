@@ -206,13 +206,7 @@ const REBOOT_TARGETS: [(Text, Option<Text>); 6] = [
 fn sheet(cx: &Ctx, h: u32, bg: Rgba) -> Canvas {
     let w = cx.t.m.w;
     let Band { rows, cols } = cx.band.unwrap_or(Band { rows: (0, h), cols: (0, w) });
-    let mut canvas = Canvas::band(w, h, rows.0..rows.1, cols.0..cols.1, bg);
-    if bg == cx.t.pal.bg && let Some(image) = &cx.state.wallpaper {
-        let prefs = cx.state.appearance_edit.as_ref().map_or(&cx.state.appearance, |e| &e.draft);
-        let image = cx.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == prefs.blur).map_or(image, |(_, image)| image);
-        image.paint_page(&mut canvas, bg, prefs.overlay, cx.t.m.h);
-    }
-    canvas
+    Canvas::band(w, h, rows.0..rows.1, cols.0..cols.1, bg)
 }
 
 fn page(cx: &Ctx) -> Canvas {

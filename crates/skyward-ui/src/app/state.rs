@@ -421,7 +421,7 @@ impl Default for State {
             applications: Ok(Vec::new()),
             selected_application: 0,
             asking_remove_application: false,
-            application_filter: 0,
+            application_filter: 1,
             application_page: 0,
             sort: SortKey::Name,
             sort_desc: false,
