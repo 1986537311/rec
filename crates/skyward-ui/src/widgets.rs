@@ -1364,9 +1364,18 @@ fn glyph_at(c: &mut Canvas, t: &Theme, place: usize, glyph: Glyph, dx: f32, dy: 
             }
             &[]
         }
+        // The sliders of the settings buttons, as the file manager's tools
+        // show them, in the bar's own ink so each theme shows them.
+        Glyph::Sliders => {
+            for (y, knob) in [(-4.0, -3.0), (4.0, 4.0)] {
+                c.line(cx + m.dp(-8.5), cy + m.dp(y), cx + m.dp(8.5), cy + m.dp(y), sw, color);
+                c.fill_circle(cx + m.dp(knob), cy + m.dp(y), m.dp(2.2), color);
+            }
+            &[]
+        }
         // The file manager's tools are drawn by `tool_glyph`, in their
         // own places left of the round buttons.
-        Glyph::Search | Glyph::Plus | Glyph::Sort | Glyph::FolderPlus | Glyph::Sliders => &[],
+        Glyph::Search | Glyph::Plus | Glyph::Sort | Glyph::FolderPlus => &[],
     };
     for &[x0, y0, x1, y1] in strokes {
         c.line(cx + m.dp(x0), cy + m.dp(y0), cx + m.dp(x1), cy + m.dp(y1), sw, color);
@@ -3765,7 +3774,7 @@ mod tests {
         let t = Theme::light(1440, 3200, 3.5);
         let (back, button) = (back_rect(&t), button_rect(&t, 0));
         assert_eq!((button.x + button.w, button.y, button.w, button.h), (1440.0 - back.x, back.y, back.w, back.h));
-        for (place, glyph) in [(0, Glyph::Terminal), (0, Glyph::Done), (0, Glyph::TickAll), (1, Glyph::More)] {
+        for (place, glyph) in [(0, Glyph::Terminal), (0, Glyph::Done), (0, Glyph::TickAll), (1, Glyph::More), (0, Glyph::Sliders)] {
             let (cx, cy, r) = button_disc(&t, place);
             let disc = Rect::new(cx - r, cy - r, r * 2.0, r * 2.0);
             let mut c = Canvas::new(1440, 400);
