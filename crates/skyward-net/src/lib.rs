@@ -1,6 +1,7 @@
 pub mod alist;
 pub mod dhcp;
 pub mod dns;
+pub mod firmware;
 pub mod download;
 pub mod github;
 pub mod http;

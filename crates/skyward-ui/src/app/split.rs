@@ -50,6 +50,7 @@ pub(super) fn sidebar_section(screen: Screen, of_restore: bool) -> Option<Screen
         | Screen::ModuleInfo
         | Screen::Packages
         | Screen::PackageFolder
+        | Screen::Firmware
         | Screen::UsbBackup
         | Screen::Applications
         | Screen::ApplicationDetail => Some(Screen::Advanced),

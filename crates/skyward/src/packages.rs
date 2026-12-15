@@ -6,6 +6,7 @@
 
 use anyhow::Result;
 use skyward_net::alist::Entry;
+use skyward_net::firmware;
 use skyward_net::download::{self, Failure, NoRoom, Progress, Refused};
 use skyward_net::http::{self, Servers};
 use skyward_net::sources;
@@ -35,10 +36,17 @@ pub enum Task {
     /// the address the source's listing gave for the file, where it
     /// gave one.
     Download { source: usize, dir: String, name: String, size: u64, dest: PathBuf, rel: String, url: Option<String> },
+    /// List the recovery packages the firmware site keeps for the phone
+    /// whose codename is given.
+    ListFirmware { codename: String },
+    /// Resolve and download the recovery package whose version page is
+    /// at `page`, into `dir` under `rel_dir`.
+    DownloadFirmware { page: String, dir: PathBuf, rel_dir: String },
 }
 
 pub enum Event {
     Listed(Result<Vec<Entry>, String>),
+    FirmwareListed(Result<Vec<firmware::Rom>, String>),
     /// How far the download has come, and how fast it goes, in bytes a
     /// second.
     Progress(Progress, u64),
@@ -82,6 +90,14 @@ impl Worker {
                         End::Downloaded => Some(rel),
                         _ => None,
                     };
+                    tell(Event::Ended(end, saved));
+                }
+                Task::ListFirmware { codename } => {
+                    let answer = list_firmware(&servers, &codename, &stopping, &using).map_err(|e| format!("{e:#}"));
+                    tell(Event::FirmwareListed(answer));
+                }
+                Task::DownloadFirmware { page, dir, rel_dir } => {
+                    let (end, saved) = download_firmware(&servers, &page, &dir, &rel_dir, &stopping, &using, &tell);
                     tell(Event::Ended(end, saved));
                 }
             }
@@ -231,6 +247,116 @@ fn download(
         }
         if !wait(stop) {
             return End::Stopped;
+        }
+    }
+}
+
+/// List the recovery packages the firmware site has for `codename`,
+/// trying again while the asking fails.
+fn list_firmware(servers: &Servers, codename: &str, stop: &AtomicBool, using: &Mutex<Option<ureq::Agent>>) -> Result<Vec<firmware::Rom>> {
+    let mut tried = 0;
+    loop {
+        let a = http::agent(servers.clone());
+        *using.lock().expect("the agent is not held by a thread that panicked") = Some(a.clone());
+        match firmware::list(&a, codename) {
+            Ok(entries) => return Ok(entries),
+            Err(e) => {
+                let _ = skyward_sys::kmsg(&format!("listing recovery packages for {codename}: {e:#}"));
+                tried += 1;
+                if tried >= TRIES || !wait(stop) {
+                    return Err(e);
+                }
+            }
+        }
+    }
+}
+
+/// Resolve and download the recovery package whose version page is at
+/// `page`, into `dir`, telling how it came. A redirect link is asked for
+/// afresh on every try: the address it hands out runs out.
+#[allow(clippy::too_many_arguments)]
+fn download_firmware(
+    servers: &Servers,
+    page: &str,
+    dir: &std::path::Path,
+    rel_dir: &str,
+    stop: &AtomicBool,
+    using: &Mutex<Option<ureq::Agent>>,
+    tell: &dyn Fn(Event),
+) -> (End, Option<String>) {
+    let mut failed = 0;
+    let mut samples: Vec<(Instant, u64)> = Vec::new();
+    let mut told = Instant::now() - PROGRESS_EVERY;
+    loop {
+        if stop.load(Ordering::Relaxed) {
+            return (End::Stopped, None);
+        }
+        let a = http::agent(servers.clone());
+        *using.lock().expect("the agent is not held by a thread that panicked") = Some(a.clone());
+        let target = match firmware::resolve(&a, page) {
+            Ok(target) => target,
+            Err(e) => {
+                let _ = skyward_sys::kmsg(&format!("resolving the recovery package at {page}: {e:#}"));
+                failed += 1;
+                if failed >= TRIES {
+                    return (End::Failed(Failure::Other(format!("{e:#}"))), None);
+                }
+                if !wait(stop) {
+                    return (End::Stopped, None);
+                }
+                continue;
+            }
+        };
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            return (End::Failed(Failure::Other(format!("make {}: {e}", dir.display()))), None);
+        }
+        let dest = dir.join(&target.name);
+        let rel = if rel_dir.is_empty() { target.name.clone() } else { format!("{rel_dir}/{}", target.name) };
+        let mut came = None::<u64>;
+        let mut gained = false;
+        let mut last = None;
+        let mut progress = |p: Progress| {
+            if let Progress::Downloading { done, .. } = p {
+                let now = Instant::now();
+                if came.is_some_and(|before| done > before) {
+                    gained = true;
+                }
+                came = Some(done);
+                samples.push((now, done));
+                samples.retain(|(at, _)| now.duration_since(*at) <= RATE_OVER);
+            }
+            let rate = match (samples.first(), samples.last()) {
+                (Some((t0, d0)), Some((t1, d1))) if t1 > t0 => ((d1 - d0) as f64 / t1.duration_since(*t0).as_secs_f64()) as u64,
+                _ => 0,
+            };
+            if told.elapsed() >= PROGRESS_EVERY {
+                told = Instant::now();
+                tell(Event::Progress(p, rate));
+            }
+            last = Some((p, rate));
+        };
+        let url = target.urls.first().map(String::as_str).unwrap_or_default();
+        let result = download::fetch_sized(&a, url, &dest, target.size, stop, &mut progress);
+        if let Some((p, rate)) = last {
+            tell(Event::Progress(p, rate));
+        }
+        let e = match result {
+            Ok(()) => return (End::Downloaded, Some(rel)),
+            Err(e) => e,
+        };
+        if e.is::<skyward_net::Stopped>() || stop.load(Ordering::Relaxed) {
+            return (End::Stopped, None);
+        }
+        if let Some(room) = e.downcast_ref::<NoRoom>() {
+            return (End::Failed(Failure::NoRoom { needed: room.needed, free: room.free }), None);
+        }
+        let _ = skyward_sys::kmsg(&format!("downloading {} from {}: {e:#}", target.name, host(url)));
+        failed = if gained { 1 } else { failed + 1 };
+        if failed >= TRIES {
+            return (End::Failed(Failure::Other(format!("{e:#}"))), None);
+        }
+        if !wait(stop) {
+            return (End::Stopped, None);
         }
     }
 }

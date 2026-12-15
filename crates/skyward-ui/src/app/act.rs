@@ -1013,6 +1013,39 @@ impl App {
                 let (path, size) = self.state.pkg_saved.clone().expect("only a package downloaded is offered to install");
                 return self.install_file(Place::Storage, path, size, now);
             }
+            Action::FirmwareReload => {
+                if !self.state.online() {
+                    self.open(Screen::Wlan);
+                    return self.arrive_at(Screen::Wlan);
+                }
+                if self.state.firmware != FirmwareListing::Loading {
+                    self.state.firmware = FirmwareListing::Loading;
+                    self.refresh();
+                }
+                return vec![Effect::ListFirmware];
+            }
+            Action::FirmwareDownload(index) => {
+                if !self.state.online() {
+                    self.open(Screen::Wlan);
+                    return self.arrive_at(Screen::Wlan);
+                }
+                if self.state.downloading_package() {
+                    return Vec::new();
+                }
+                let page = match &self.state.firmware {
+                    FirmwareListing::Ready(entries) => entries.get(index).map(|r| r.href.clone()),
+                    _ => None,
+                };
+                let Some(page) = page else { return Vec::new() };
+                if !self.state.data.storage_open() {
+                    self.open(Screen::Decrypt);
+                    return self.arrive_at(Screen::Decrypt);
+                }
+                self.state.pkg_job = Some(DownloadJob { progress: None, rate: 0, waiting: false, outcome: None, stopping: false });
+                self.state.pkg_saved = None;
+                self.refresh();
+                return vec![Effect::DownloadFirmware { page }];
+            }
             // Asking takes a network, which the WLAN page joins.
             Action::CheckSkyward => {
                 if !self.state.online() {

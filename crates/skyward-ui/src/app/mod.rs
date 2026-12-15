@@ -45,6 +45,7 @@ mod brightness;
 mod decrypt;
 mod draw;
 mod editing;
+mod firmware;
 mod entry;
 mod filesystem;
 mod frame;
@@ -80,6 +81,7 @@ pub use brightness::*;
 pub use decrypt::*;
 pub use entry::*;
 pub use filesystem::*;
+pub use firmware::*;
 pub use frame::*;
 pub use install::*;
 pub use manager::*;
@@ -208,6 +210,9 @@ pub enum Screen {
     /// The package site's folders, a package in one of them, and
     /// downloading it into internal storage.
     Packages,
+    /// The official recovery packages the firmware site lists for this
+    /// phone, and downloading one into internal storage.
+    Firmware,
     /// The folder of internal storage a package chosen on the packages
     /// page is downloaded into.
     PackageFolder,
@@ -606,6 +611,11 @@ pub enum Action {
     StopPackageDownload,
     /// Install the package downloaded from the site.
     InstallPackage,
+    /// Read the recovery packages the firmware site lists for this phone
+    /// again.
+    FirmwareReload,
+    /// Download the recovery package at this place in the list.
+    FirmwareDownload(usize),
     /// Open the wallpaper appearance page, beginning an edit.
     BeginWallpaperAppearance,
     /// Browse the images in the chosen wallpaper folder.
@@ -982,6 +992,13 @@ pub enum Effect {
     /// it gave one; the rest are asked for theirs as it starts.
     DownloadPackage { source: usize, dir: String, name: String, size: u64, into: String, url: Option<String> },
     StopPackageDownload,
+    /// List the recovery packages the firmware site has for this phone,
+    /// telling what it answered with [`App::firmware_listed`].
+    ListFirmware,
+    /// Download the recovery package whose version page is at `page`,
+    /// into Download in internal storage, telling how it goes with
+    /// [`App::package_progress`] and [`App::package_ended`].
+    DownloadFirmware { page: String },
     /// Merge the update that waits in the slot the phone runs from,
     /// telling how it goes with [`App::set_update`].
     Merge,

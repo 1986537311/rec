@@ -479,6 +479,14 @@ impl App {
             }
             Screen::Logs => vec![Effect::ReadLogSources],
             Screen::Applications => vec![Effect::ReadApplications],
+            Screen::Firmware => {
+                self.state.firmware = if self.state.online() {
+                    FirmwareListing::Loading
+                } else {
+                    FirmwareListing::Idle
+                };
+                if self.state.online() { vec![Effect::ListFirmware] } else { Vec::new() }
+            }
             Screen::Files => {
                 self.state.files_query.clear();
                 self.state.files_search = false;

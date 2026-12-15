@@ -1,7 +1,7 @@
 use crate::app::{
     Action, AutoRoot, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, KernelSuEnd, Keys, LeftOut, LeftOutWhy, Log,
-    Menu, Missing, Part, Pick, PkgListing, Place, Region, Rows,
+    FirmwareListing, Menu, Missing, Part, Pick, PkgListing, Place, Region, Rows,
     Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wipe,
     ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, SORT_KEYS, TARGETS, TIME_ZONES, UTC, USB_DRIVE, WIPES, installs, listed, slider_place, starting,
 };
@@ -93,6 +93,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::WallpaperGallery => wallpaper_gallery(cx),
         Screen::WallpaperImagePreview => wallpaper_image_preview(cx),
         Screen::Applications => applications(cx),
+        Screen::Firmware => firmware(cx),
         Screen::ApplicationDetail => application_detail(cx),
         Screen::Root => root(cx),
         Screen::KernelSu => kernel_su(cx),
@@ -2546,6 +2547,8 @@ pub fn advanced(cx: &Ctx) -> Frame {
         Action::Open(Screen::Logs),
         Action::Open(Screen::Update),
     ];
+    rows.push(Row::new(l.among("卡刷全量包", "卡刷全量包", "Recovery ROMs")).icon(GREEN, Icon::Install));
+    opens.push(Action::Open(Screen::Firmware));
     // A package is downloaded over the WLAN, on a phone whose WLAN the
     // recovery brings up.
     if cx.state.wlan.is_some() {
@@ -3609,6 +3612,96 @@ pub fn packages(cx: &Ctx) -> Frame {
     };
     y = widgets::footnote(&mut c, t, f, y + t.m.card_gap, note);
     Frame::new(t, fit(c, t, y), out, l.among("官改包下载", "官改包下載", "Download a package"), top)
+}
+
+/// The official recovery packages the firmware site lists for this
+/// phone: every version and region, and downloading one into Download.
+pub fn firmware(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let mut out = Vec::new();
+    let mut y = widgets::section_first(&mut c, t, f, top, l.among("当前机型的卡刷全量包", "目前機型的卡刷全量包", "Recovery packages for this phone"));
+    match &s.firmware {
+        FirmwareListing::Idle | FirmwareListing::Loading => {
+            let label = if s.online() {
+                l.among("正在读取…", "正在讀取…", "Reading…")
+            } else {
+                l.among("先连接 Wi-Fi", "先連接 Wi-Fi", "Join a network first")
+            };
+            let list = widgets::list(&mut c, t, f, y, &[Row::new(label).trail(Trail::None)]);
+            if !s.online() {
+                out.extend(hits(&list.rows, &[Action::FirmwareReload]));
+            }
+            y = list.bottom;
+        }
+        FirmwareListing::Failed(why) => {
+            let list = widgets::list(&mut c, t, f, y, &[Row::new(l.among("重新读取", "重新讀取", "Read again"))]);
+            out.extend(hits(&list.rows, &[Action::FirmwareReload]));
+            let why = format!("{}: {why}", l.among("读取失败", "讀取失敗", "Reading failed"));
+            y = widgets::footnote(&mut c, t, f, list.bottom, &why);
+        }
+        FirmwareListing::Ready(entries) if entries.is_empty() => {
+            let list = widgets::list(&mut c, t, f, y, &[Row::new(l.among("这个机型暂无卡刷包", "這個機型暫無卡刷包", "No recovery packages for this phone")).trail(Trail::None)]);
+            y = list.bottom;
+        }
+        FirmwareListing::Ready(entries) => {
+            let subtitles: Vec<String> = entries
+                .iter()
+                .map(|r| {
+                    let mut parts = vec![r.region.clone(), r.date.clone()];
+                    if !r.android.is_empty() {
+                        parts.push(format!("Android {}", r.android));
+                    }
+                    if r.branch != "stable" && !r.branch.is_empty() {
+                        parts.push(r.branch.clone());
+                    }
+                    parts.join(" · ")
+                })
+                .collect();
+            let rows: Vec<Row<'_>> = entries.iter().zip(&subtitles).map(|(r, sub)| Row::new(&r.version).icon(GREEN, Icon::Install).subtitle(sub)).collect();
+            let list = widgets::list(&mut c, t, f, y, &rows);
+            let acts: Vec<Action> = (0..entries.len()).map(Action::FirmwareDownload).collect();
+            out.extend(hits(&list.rows, &acts));
+            y = list.bottom;
+        }
+    }
+    if let Some(job) = &s.pkg_job {
+        if job.outcome.is_none() {
+            let (heading, detail, share) = match job.progress {
+                None => (l.pick(texts::installing::GETTING_READY), String::new(), None),
+                Some(p) => downloaded(l, p, job.rate),
+            };
+            y = widgets::progress_card(&mut c, t, f, y + t.m.card_gap, heading, &detail, share);
+            let label = l.pick(if job.stopping { texts::update::PAUSING } else { texts::update::PAUSE });
+            let stop = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(label).trail(Trail::None)]);
+            if !job.stopping {
+                out.extend(hits(&stop.rows, &[Action::StopPackageDownload]));
+            }
+            y = stop.bottom;
+        } else {
+            match &job.outcome {
+                Some(DownloadEnd::Failed(why)) => y = widgets::footnote(&mut c, t, f, y, &fmt::download_failure(l, why)),
+                Some(DownloadEnd::Stopped) => {
+                    y = widgets::footnote(&mut c, t, f, y, l.among("已暂停，在列表里再次点选该包可续传", "已暫停，在列表裡再次點選該包可續傳", "Paused; choose the package in the list again to carry on"))
+                }
+                _ => {}
+            }
+        }
+    }
+    if let Some((path, size)) = &s.pkg_saved {
+        let detail = format!("{path} · {}", fmt::file_size(*size));
+        let install = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::page::INSTALL)).subtitle(&detail)]);
+        out.extend(hits(&install.rows, &[Action::InstallPackage]));
+        y = install.bottom;
+    }
+    let note = l.among(
+        "列表来自 xmfirmwareupdater.com，包含本机型各区域的历史与最新卡刷全量包；下载到内部存储 Download 文件夹，可断点续传，下载完点安装即可刷入。",
+        "列表來自 xmfirmwareupdater.com，包含本機型各區域的歷史與最新卡刷全量包；下載到內部儲存 Download 資料夾，可斷點續傳，下載完點安裝即可刷入。",
+        "Listed from xmfirmwareupdater.com, every region's recovery ROM for this phone; downloads go to Download in internal storage, resume from where they stopped, and install from the button above.",
+    );
+    y = widgets::footnote(&mut c, t, f, y + t.m.card_gap, note);
+    Frame::new(t, fit(c, t, y), out, l.among("卡刷全量包", "卡刷全量包", "Recovery ROMs"), top)
 }
 
 /// The folder of internal storage a package chosen is downloaded into:

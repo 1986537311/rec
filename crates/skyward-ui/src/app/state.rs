@@ -384,6 +384,8 @@ pub struct State {
     /// The package downloaded, ready to install: its path from the top of
     /// internal storage, and how many bytes it is.
     pub pkg_saved: Option<(String, u64)>,
+    /// The recovery packages the firmware site lists for this phone.
+    pub firmware: FirmwareListing,
 }
 
 impl Default for State {
@@ -547,6 +549,7 @@ impl Default for State {
             pkg_folder: Folder::new(""),
             pkg_job: None,
             pkg_saved: None,
+            firmware: FirmwareListing::default(),
         }
     }
 }

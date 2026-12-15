@@ -949,6 +949,7 @@ mod tests {
             Screen::WallpaperGallery,
             Screen::WallpaperImagePreview,
             Screen::Files,
+            Screen::Firmware,
             Screen::Terminal,
             Screen::Language,
             Screen::TimeZone,

@@ -3029,12 +3029,23 @@ impl Pages<'_> {
         let told = self.pkg_lister.as_ref().map(packages::Worker::events).unwrap_or_default();
         let mut listed = false;
         for ev in told {
-            let packages::Event::Listed(answer) = ev else { unreachable!("listing the site downloads nothing") };
-            if let Ok(entries) = &answer {
-                let _ = skyward_sys::kmsg(&format!("the source answered with {} entries", entries.len()));
+            match ev {
+                packages::Event::Listed(answer) => {
+                    if let Ok(entries) = &answer {
+                        let _ = skyward_sys::kmsg(&format!("the source answered with {} entries", entries.len()));
+                    }
+                    self.app.packages_listed(answer);
+                    listed = true;
+                }
+                packages::Event::FirmwareListed(answer) => {
+                    if let Ok(entries) = &answer {
+                        let _ = skyward_sys::kmsg(&format!("the firmware site answered with {} recovery packages", entries.len()));
+                    }
+                    self.app.firmware_listed(answer);
+                    listed = true;
+                }
+                packages::Event::Progress(..) | packages::Event::Ended(..) => unreachable!("listing downloads nothing"),
             }
-            self.app.packages_listed(answer);
-            listed = true;
         }
         if listed {
             self.pkg_lister = None;
@@ -3054,7 +3065,7 @@ impl Pages<'_> {
                     self.app.package_ended(end, rel, now);
                     fetched = true;
                 }
-                packages::Event::Listed(_) => unreachable!("a download lists nothing"),
+                packages::Event::Listed(_) | packages::Event::FirmwareListed(_) => unreachable!("a download lists nothing"),
             }
         }
         if fetched {
@@ -3776,6 +3787,25 @@ impl Pages<'_> {
                 self.pkg_loader = Some(packages::Worker::start(task, self.servers.clone())?);
             }
             Effect::StopPackageDownload => self.pkg_loader.as_ref().context("there is no package download to stop")?.stop(),
+            Effect::ListFirmware => {
+                if let Some(asking) = self.pkg_lister.take() {
+                    asking.stop();
+                }
+                if !self.app.state.online() {
+                    self.app.firmware_listed(Err("join a network first".into()));
+                } else {
+                    let codename = self.info.codename.clone();
+                    skyward_sys::kmsg(&format!("listing recovery packages for {codename}"))?;
+                    self.pkg_lister = Some(packages::Worker::start(packages::Task::ListFirmware { codename }, self.servers.clone())?);
+                }
+            }
+            Effect::DownloadFirmware { page } => {
+                ensure!(self.pkg_loader.is_none(), "a package is being downloaded already");
+                skyward_sys::kmsg(&format!("downloading the recovery package at {page}"))?;
+                let dir = in_place(Place::Storage, "Download");
+                let task = packages::Task::DownloadFirmware { page, dir, rel_dir: "Download".into() };
+                self.pkg_loader = Some(packages::Worker::start(task, self.servers.clone())?);
+            }
             // Logs that cannot be saved are the page's to report;
             // the recovery carries on.
             Effect::ExportLogs { logs, storage } => {
