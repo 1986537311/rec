@@ -213,6 +213,9 @@ pub enum Screen {
     /// The official recovery packages the firmware site lists for this
     /// phone, and downloading one into internal storage.
     Firmware,
+    /// One official recovery package's version page: what it holds and
+    /// downloading it.
+    FirmwareDetail,
     /// The folder of internal storage a package chosen on the packages
     /// page is downloaded into.
     PackageFolder,
@@ -614,8 +617,13 @@ pub enum Action {
     /// Read the recovery packages the firmware site lists for this phone
     /// again.
     FirmwareReload,
-    /// Download the recovery package at this place in the list.
-    FirmwareDownload(usize),
+    /// Open the version page of the recovery package at this place in the
+    /// list.
+    FirmwareOpen(usize),
+    /// Read the version page shown again.
+    FirmwareDetailReload,
+    /// Download the recovery package its version page shows.
+    FirmwareDownload,
     /// Open the wallpaper appearance page, beginning an edit.
     BeginWallpaperAppearance,
     /// Browse the images in the chosen wallpaper folder.
@@ -995,6 +1003,9 @@ pub enum Effect {
     /// List the recovery packages the firmware site has for this phone,
     /// telling what it answered with [`App::firmware_listed`].
     ListFirmware,
+    /// Read the recovery package the version page at `page` holds,
+    /// telling what it answered with [`App::firmware_read`].
+    ReadFirmware { page: String },
     /// Download the recovery package whose version page is at `page`,
     /// into Download in internal storage, telling how it goes with
     /// [`App::package_progress`] and [`App::package_ended`].

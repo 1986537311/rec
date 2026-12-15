@@ -1024,7 +1024,30 @@ impl App {
                 }
                 return vec![Effect::ListFirmware];
             }
-            Action::FirmwareDownload(index) => {
+            Action::FirmwareOpen(index) => {
+                let selected = match &self.state.firmware {
+                    FirmwareListing::Ready(entries) => entries.get(index).cloned(),
+                    _ => None,
+                };
+                let Some(selected) = selected else { return Vec::new() };
+                let page = selected.href.clone();
+                self.state.firmware_selected = Some(selected);
+                self.state.firmware_detail = FirmwareDetail::Loading;
+                self.open(Screen::FirmwareDetail);
+                self.refresh();
+                return vec![Effect::ReadFirmware { page }];
+            }
+            Action::FirmwareDetailReload => {
+                if !self.state.online() {
+                    self.open(Screen::Wlan);
+                    return self.arrive_at(Screen::Wlan);
+                }
+                let Some(page) = self.state.firmware_selected.as_ref().map(|rom| rom.href.clone()) else { return Vec::new() };
+                self.state.firmware_detail = FirmwareDetail::Loading;
+                self.refresh();
+                return vec![Effect::ReadFirmware { page }];
+            }
+            Action::FirmwareDownload => {
                 if !self.state.online() {
                     self.open(Screen::Wlan);
                     return self.arrive_at(Screen::Wlan);
@@ -1032,11 +1055,7 @@ impl App {
                 if self.state.downloading_package() {
                     return Vec::new();
                 }
-                let page = match &self.state.firmware {
-                    FirmwareListing::Ready(entries) => entries.get(index).map(|r| r.href.clone()),
-                    _ => None,
-                };
-                let Some(page) = page else { return Vec::new() };
+                let Some(page) = self.state.firmware_selected.as_ref().filter(|_| matches!(self.state.firmware_detail, FirmwareDetail::Ready(_))).map(|rom| rom.href.clone()) else { return Vec::new() };
                 if !self.state.data.storage_open() {
                     self.open(Screen::Decrypt);
                     return self.arrive_at(Screen::Decrypt);

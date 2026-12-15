@@ -1,9 +1,9 @@
 //! The recovery packages page: the official full recovery ROMs XM
-//! Firmware Updater lists for this phone, and downloading one into
-//! internal storage.
+//! Firmware Updater lists for this phone, the detail page of one, and
+//! downloading it into internal storage.
 
 use super::*;
-use skyward_net::firmware::Rom;
+use skyward_net::firmware::{Recovery, Rom};
 
 /// How far reading the list of recovery packages has come.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -16,6 +16,16 @@ pub enum FirmwareListing {
     Ready(Vec<Rom>),
 }
 
+/// How far reading one recovery package's own page has come.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum FirmwareDetail {
+    #[default]
+    Idle,
+    Loading,
+    Failed(String),
+    Ready(Recovery),
+}
+
 impl App {
     /// What the firmware site answered for this phone.
     pub fn firmware_listed(&mut self, answer: Result<Vec<Rom>, String>) {
@@ -24,6 +34,20 @@ impl App {
             Err(why) => FirmwareListing::Failed(why),
         };
         if self.screen() == Screen::Firmware {
+            self.refresh();
+        }
+    }
+
+    /// What one version's page answered: its full recovery package.
+    pub fn firmware_read(&mut self, page: &str, answer: Result<Recovery, String>) {
+        if self.state.firmware_selected.as_ref().is_none_or(|rom| rom.href != page) {
+            return;
+        }
+        self.state.firmware_detail = match answer {
+            Ok(recovery) => FirmwareDetail::Ready(recovery),
+            Err(why) => FirmwareDetail::Failed(why),
+        };
+        if self.screen() == Screen::FirmwareDetail {
             self.refresh();
         }
     }
@@ -54,8 +78,12 @@ mod tests {
         app.state.data = Data::Open;
         assert_eq!(app.arrive(), vec![Effect::ListFirmware]);
         app.firmware_listed(Ok(vec![rom("OS4.0.8.0.XPMCNXM", "China"), rom("OS4.0.2.0.XPMMIXM", "Global")]));
-        assert_eq!(app.frame(&f, &i).title, "卡刷全量包");
-        let fx = tap(&mut app, &f, &i, Action::FirmwareDownload(1));
+        assert_eq!(app.frame(&f, &i).title, "官方包下载");
+        let fx = tap(&mut app, &f, &i, Action::FirmwareOpen(1));
+        assert_eq!(fx, vec![Effect::ReadFirmware { page: "/hyperos/myron/stable/OS4.0.2.0.XPMMIXM/".into() }]);
+        assert_eq!(app.screen(), Screen::FirmwareDetail);
+        app.firmware_read("/hyperos/myron/stable/OS4.0.2.0.XPMMIXM/", Ok(Recovery { href: "/go/r1/".into(), size: 4_000_000_000, md5: "abc".into() }));
+        let fx = tap(&mut app, &f, &i, Action::FirmwareDownload);
         assert_eq!(fx, vec![Effect::DownloadFirmware { page: "/hyperos/myron/stable/OS4.0.2.0.XPMMIXM/".into() }]);
         assert!(app.state.downloading_package());
         app.package_progress(Progress::Downloading { done: 1, total: 2 }, 1);

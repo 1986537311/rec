@@ -3044,6 +3044,18 @@ impl Pages<'_> {
                     self.app.firmware_listed(answer);
                     listed = true;
                 }
+                packages::Event::FirmwareRead { page, answer } => {
+                    match &answer {
+                        Ok(rec) => {
+                            let _ = skyward_sys::kmsg(&format!("the firmware version page has a {} byte recovery package", rec.size));
+                        }
+                        Err(why) => {
+                            let _ = skyward_sys::kmsg(&format!("the firmware version page failed: {why}"));
+                        }
+                    }
+                    self.app.firmware_read(&page, answer);
+                    listed = true;
+                }
                 packages::Event::Progress(..) | packages::Event::Ended(..) => unreachable!("listing downloads nothing"),
             }
         }
@@ -3065,7 +3077,7 @@ impl Pages<'_> {
                     self.app.package_ended(end, rel, now);
                     fetched = true;
                 }
-                packages::Event::Listed(_) | packages::Event::FirmwareListed(_) => unreachable!("a download lists nothing"),
+                packages::Event::Listed(_) | packages::Event::FirmwareListed(_) | packages::Event::FirmwareRead { .. } => unreachable!("a download lists nothing"),
             }
         }
         if fetched {
@@ -3797,6 +3809,17 @@ impl Pages<'_> {
                     let codename = self.info.codename.clone();
                     skyward_sys::kmsg(&format!("listing recovery packages for {codename}"))?;
                     self.pkg_lister = Some(packages::Worker::start(packages::Task::ListFirmware { codename }, self.servers.clone())?);
+                }
+            }
+            Effect::ReadFirmware { page } => {
+                if let Some(asking) = self.pkg_lister.take() {
+                    asking.stop();
+                }
+                if !self.app.state.online() {
+                    self.app.firmware_read(&page, Err("join a network first".into()));
+                } else {
+                    skyward_sys::kmsg(&format!("reading the recovery package page {page}"))?;
+                    self.pkg_lister = Some(packages::Worker::start(packages::Task::ReadFirmware { page }, self.servers.clone())?);
                 }
             }
             Effect::DownloadFirmware { page } => {

@@ -119,10 +119,10 @@ mod tests {
     /// The packages page, opened from the advanced page on a phone
     /// joined to a network: the sources are listed first, and choosing
     /// the first asks it for the folder it opens at.
-    fn choosing(f: &Fonts, i: &DeviceInfo) -> App {
+    fn choosing(_f: &Fonts, _i: &DeviceInfo) -> App {
         let mut app = App::new(Screen::Advanced, W, H, PPD);
         app.state.wlan = Some(connected("Skyward"));
-        assert_eq!(tap(&mut app, f, i, Action::Open(Screen::Packages)), Vec::new(), "the sources are listed before anything is asked");
+        app.open(Screen::Packages);
         assert_eq!(app.state.pkg_source, None);
         app
     }

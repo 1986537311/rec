@@ -386,6 +386,10 @@ pub struct State {
     pub pkg_saved: Option<(String, u64)>,
     /// The recovery packages the firmware site lists for this phone.
     pub firmware: FirmwareListing,
+    /// The recovery package whose version page is open, and how far
+    /// reading that page has come.
+    pub firmware_selected: Option<skyward_net::firmware::Rom>,
+    pub firmware_detail: FirmwareDetail,
 }
 
 impl Default for State {
@@ -550,6 +554,8 @@ impl Default for State {
             pkg_job: None,
             pkg_saved: None,
             firmware: FirmwareListing::default(),
+            firmware_selected: None,
+            firmware_detail: FirmwareDetail::default(),
         }
     }
 }

@@ -42,11 +42,14 @@ pub enum Task {
     /// Resolve and download the recovery package whose version page is
     /// at `page`, into `dir` under `rel_dir`.
     DownloadFirmware { page: String, dir: PathBuf, rel_dir: String },
+    /// Read the recovery package the version page at `page` holds.
+    ReadFirmware { page: String },
 }
 
 pub enum Event {
     Listed(Result<Vec<Entry>, String>),
     FirmwareListed(Result<Vec<firmware::Rom>, String>),
+    FirmwareRead { page: String, answer: Result<firmware::Recovery, String> },
     /// How far the download has come, and how fast it goes, in bytes a
     /// second.
     Progress(Progress, u64),
@@ -99,6 +102,10 @@ impl Worker {
                 Task::DownloadFirmware { page, dir, rel_dir } => {
                     let (end, saved) = download_firmware(&servers, &page, &dir, &rel_dir, &stopping, &using, &tell);
                     tell(Event::Ended(end, saved));
+                }
+                Task::ReadFirmware { page } => {
+                    let answer = read_firmware(&servers, &page, &stopping, &using).map_err(|e| format!("{e:#}"));
+                    tell(Event::FirmwareRead { page, answer });
                 }
             }
         })?;
@@ -262,6 +269,25 @@ fn list_firmware(servers: &Servers, codename: &str, stop: &AtomicBool, using: &M
             Ok(entries) => return Ok(entries),
             Err(e) => {
                 let _ = skyward_sys::kmsg(&format!("listing recovery packages for {codename}: {e:#}"));
+                tried += 1;
+                if tried >= TRIES || !wait(stop) {
+                    return Err(e);
+                }
+            }
+        }
+    }
+}
+
+/// Read one version's page, trying again while the asking fails.
+fn read_firmware(servers: &Servers, page: &str, stop: &AtomicBool, using: &Mutex<Option<ureq::Agent>>) -> Result<firmware::Recovery> {
+    let mut tried = 0;
+    loop {
+        let a = http::agent(servers.clone());
+        *using.lock().expect("the agent is not held by a thread that panicked") = Some(a.clone());
+        match firmware::recovery_for(&a, page) {
+            Ok(recovery) => return Ok(recovery),
+            Err(e) => {
+                let _ = skyward_sys::kmsg(&format!("reading the recovery package at {page}: {e:#}"));
                 tried += 1;
                 if tried >= TRIES || !wait(stop) {
                     return Err(e);
