@@ -37,21 +37,6 @@ pub enum Event {
     Wake,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use evdev::EventType;
-
-    #[test]
-    fn a_native_wake_is_one_press_not_a_release_or_repeat() {
-        for value in [0, 1, 2] {
-            let event = InputEvent::new(EventType::KEY.0, KeyCode::KEY_WAKEUP.0, value);
-            assert_eq!(matches!(wake_event(&event), Some(Event::Wake)), value == 1);
-        }
-        let power = InputEvent::new(EventType::KEY.0, KeyCode::KEY_POWER.0, 1);
-        assert!(wake_event(&power).is_none());
-    }
-}
 
 /// Milliseconds on the monotonic clock, which the touch panel stamps its
 /// events with.
@@ -398,5 +383,21 @@ impl Inputs {
             self.seen.remove(&path);
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use evdev::EventType;
+
+    #[test]
+    fn a_native_wake_is_one_press_not_a_release_or_repeat() {
+        for value in [0, 1, 2] {
+            let event = InputEvent::new(EventType::KEY.0, KeyCode::KEY_WAKEUP.0, value);
+            assert_eq!(matches!(wake_event(&event), Some(Event::Wake)), value == 1);
+        }
+        let power = InputEvent::new(EventType::KEY.0, KeyCode::KEY_POWER.0, 1);
+        assert!(wake_event(&power).is_none());
     }
 }
