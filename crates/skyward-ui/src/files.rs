@@ -486,11 +486,11 @@ fn arrow(c: &mut Canvas, t: &Theme, x: f32, cy: f32, color: Rgba) {
 /// `top`, and the folder shown last in amber; each earlier one goes up to
 /// its folder. A path longer than the strip shows its end, as the stock
 /// strip does scrolled to it.
-pub fn strip(t: &Theme, f: &Fonts, top: &str, folder: &str, skip: usize) -> Pinned {
+pub fn strip(t: &Theme, f: &Fonts, top: &str, folder: &str, skip: usize, transparent: bool) -> Pinned {
     let m = &t.m;
     let p = palette(t);
     let mut c = Canvas::new(m.w, m.dp(STRIP_DP).round() as u32);
-    c.clear(p.page);
+    c.clear(if transparent { p.page.with_alpha(0) } else { p.page });
     let below = Path::new(folder).components().filter_map(|part| match part {
         Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
         _ => None,

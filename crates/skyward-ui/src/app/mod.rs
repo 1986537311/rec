@@ -1701,6 +1701,9 @@ pub struct App {
     /// How the page showed on the last frame, while it can be drawn so
     /// again: until it is rendered anew.
     shown: Option<View>,
+    /// The wallpaper painted for this screen, theme, overlay and blur,
+    /// kept between frames so only the first frame of a change pays for it.
+    wallpaper_base: Option<((u32, u32, Rgba, bool, u8, u8, usize), Canvas)>,
     /// A page sliding in over the page left, or off over the page gone
     /// back to.
     turn: Option<Turn>,
@@ -1796,6 +1799,7 @@ impl App {
             row_press: None,
             row_art: None,
             shown: None,
+            wallpaper_base: None,
             turn: None,
             layer: None,
             stale: Vec::new(),
@@ -1890,7 +1894,9 @@ impl App {
         let mut theme = if self.state.dark { Theme::dark(w, self.h, self.px_per_dp) } else { Theme::light(w, self.h, self.px_per_dp) };
         if self.state.wallpaper.is_some() {
             let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
-            theme.pal.card.a = (u16::from(prefs.card_opacity.min(100)) * 255 / 100) as u8;
+            let alpha = (u16::from(prefs.card_opacity.min(100)) * 255 / 100) as u8;
+            theme.pal.card.a = alpha;
+            theme.hero.card.a = alpha;
         }
         theme
     }

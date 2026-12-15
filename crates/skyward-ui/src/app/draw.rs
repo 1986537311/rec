@@ -28,14 +28,7 @@ impl App {
     /// it on screen, the rest as they come into view; or, where only some
     /// rows changed, those rows.
     pub fn frame(&mut self, f: &Fonts, info: &DeviceInfo) -> &Frame {
-        let blur = self.state.appearance_edit.as_ref().map_or(self.state.appearance.blur, |e| e.draft.blur);
-        if let Some(image) = &self.state.wallpaper {
-            if self.state.wallpaper_blurred.as_ref().is_none_or(|(held, _)| *held != blur) {
-                self.state.wallpaper_blurred = Some((blur, image.blurred(blur)));
-            }
-        } else {
-            self.state.wallpaper_blurred = None;
-        }
+        self.update_wallpaper_blur();
         let w = self.pane_w();
         self.render(f, info, w)
     }
@@ -343,7 +336,10 @@ impl App {
         let w = self.pane_w();
         // A page opened is drawn from its left edge as it slides in.
         let opening = self.turn.as_ref().is_some_and(|t| !t.back);
-        self.render(f, info, if opening { 0 } else { w });
+        // A wallpaper page is drawn whole at once, so no glyph lands in
+        // chunks as it slides in or changes shape while the page settles.
+        let wide = if opening && self.state.wallpaper.is_none() { 0 } else { w };
+        self.render(f, info, wide);
         let screen = self.screen();
         let scroll = self.top().1;
         let offset = (scroll + self.overscroll(now)).round();
@@ -566,7 +562,7 @@ impl App {
             if first < last {
                 let from = offset as i32 + first as i32;
                 if wallpaper_on {
-                    out.overlay_page_rows(&frame.canvas, from, from + (last - first) as i32, first as i32, frame.bg);
+                    out.overlay_rows(&frame.canvas, from, from + (last - first) as i32, first as i32);
                 } else {
                     out.put_rows(&frame.canvas, from, from + (last - first) as i32, first as i32);
                 }
@@ -598,7 +594,7 @@ impl App {
                         }
                     };
                     if wallpaper_on {
-                        out.overlay_page_rows(&self.drawn[k].1, 0, self.drawn[k].1.h as i32, (rows.edges[i] - offset) as i32, frame.bg);
+                        out.overlay_rows(&self.drawn[k].1, 0, self.drawn[k].1.h as i32, (rows.edges[i] - offset) as i32);
                     } else {
                         out.put(&self.drawn[k].1, (rows.edges[i] - offset) as i32);
                     }
@@ -645,7 +641,11 @@ impl App {
             }
         }
         if let Some((p, top)) = strip {
-            out.put(&p.canvas, top.round() as i32);
+            if self.state.wallpaper.is_some() {
+                out.overlay_rows(&p.canvas, 0, p.canvas.h as i32, top.round() as i32);
+            } else {
+                out.put(&p.canvas, top.round() as i32);
+            }
             shine(out, Group::Strip);
         }
         if let Some(d) = &frame.dock {
@@ -845,12 +845,41 @@ impl App {
     /// Paint the chosen wallpaper once for this frame over the whole
     /// screen. It fills the screen only: pages draw over it while scrolling
     /// or sliding, leaving the picture still.
+    fn update_wallpaper_blur(&mut self) {
+        let blur = self.state.appearance_edit.as_ref().map_or(self.state.appearance.blur, |e| e.draft.blur);
+        if let Some(image) = &self.state.wallpaper {
+            if self.state.wallpaper_blurred.as_ref().is_none_or(|(held, _)| *held != blur) {
+                self.state.wallpaper_blurred = Some((blur, image.blurred(blur)));
+            }
+        } else {
+            self.state.wallpaper_blurred = None;
+        }
+    }
+
     fn paint_fixed_wallpaper(&mut self, out: &mut Canvas) {
-        let Some(original) = self.state.wallpaper.as_ref() else { return };
-        let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
-        let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == prefs.blur).map_or(original, |(_, image)| image);
+        self.update_wallpaper_blur();
+        let (overlay, blur) = {
+            let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
+            (prefs.overlay, prefs.blur)
+        };
         let bg = self.theme().pal.bg;
-        image.paint_page(out, bg, prefs.overlay, out.h);
+        let dark = self.state.dark;
+        let key = {
+            let Some(original) = self.state.wallpaper.as_ref() else { return };
+            let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == blur).map_or(original, |(_, image)| image);
+            (out.w, out.h, bg, dark, overlay, blur, image.fingerprint())
+        };
+        if self.wallpaper_base.as_ref().is_some_and(|(held, _)| *held == key) {
+            let base = &self.wallpaper_base.as_ref().unwrap().1;
+            out.data.copy_from_slice(&base.data);
+            return;
+        }
+        let original = self.state.wallpaper.as_ref().unwrap();
+        let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == blur).map_or(original, |(_, image)| image);
+        let mut base = Canvas::new(out.w, out.h);
+        image.paint_page(&mut base, bg, overlay, out.h);
+        out.data.copy_from_slice(&base.data);
+        self.wallpaper_base = Some((key, base));
     }
 
     pub fn screenshot_saved(&mut self, saved: Result<Shot, String>, now: u64) {

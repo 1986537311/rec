@@ -575,12 +575,17 @@ impl Canvas {
         let held = src.held();
         assert!(held.start as i32 <= from + first && from + last <= held.end as i32);
         assert_eq!(src.cols(), 0..src.w);
+        let stride = self.w as usize * 4;
         for row in first..last {
             let at = src.at(0, from + row);
-            for x in 0..self.w as usize {
-                let p = &src.data[at + x * 4..at + x * 4 + 4];
-                if p[3] != 0 {
-                    self.blend(x as i32, y + row, Rgba { r:p[0], g:p[1], b:p[2], a:p[3] }, 1.0);
+            let dst = (y + row) as usize * stride;
+            let src_row = &src.data[at..at + stride];
+            let dst_row = &mut self.data[dst..dst + stride];
+            for (d, s) in dst_row.as_chunks_mut::<4>().0.iter_mut().zip(src_row.as_chunks::<4>().0) {
+                match s[3] {
+                    0 => {}
+                    255 => *d = *s,
+                    _ => blend_over(d, Rgba { r: s[0], g: s[1], b: s[2], a: s[3] }, 1.0),
                 }
             }
         }
@@ -625,44 +630,69 @@ impl Canvas {
         let (w, h) = (self.w as i32, self.h as i32);
         let (at, shift) = (at.clamp(0, w), shift.clamp(0, w));
         let keep = ((1.0 - dim.clamp(0.0, 1.0)) * 256.0).round() as u32;
-        for y in 0..h {
-            for x in 0..w {
-                let k = (y as usize * self.w as usize + x as usize) * 4;
-                let base: [u8; 4] = self.data[k..k + 4].try_into().unwrap();
-                let behind_px: Option<[u8; 4]> = if (x + shift) < w { Some(behind.data[k + shift as usize * 4..k + shift as usize * 4 + 4].try_into().unwrap()) } else { None };
-                let under = |dst: &mut [u8; 4]| {
-                    *dst = base;
-                    if let Some(p) = behind_px
-                        && p[3] != 0
-                    {
-                        let dimmed = darken(p, keep);
-                        blend_over(dst, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: p[3] }, 1.0);
-                    }
-                };
-                let mut out = base;
-                if x < at {
-                    under(&mut out);
-                } else {
-                    let fx = x - at;
-                    let fk = (y as usize * self.w as usize + fx as usize) * 4;
-                    let p: [u8; 4] = front.data[fk..fk + 4].try_into().unwrap();
-                    let cover = front_cover(x, y, at, h, radius);
-                    if cover > 0.0 {
-                        if cover < 1.0 {
-                            let mut rounded = base;
-                            under(&mut rounded);
-                            if p[3] != 0 {
-                                blend_over(&mut rounded, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, cover);
+        let stride = self.w as usize * 4;
+        let corner = at + radius.ceil() as i32;
+        for y in 0..h as usize {
+            let row = y * stride;
+            for x in 0..w as usize {
+                let k = row + x * 4;
+                let dst: &mut [u8; 4] = (&mut self.data[k..k + 4]).try_into().unwrap();
+                if (x as i32) < at {
+                    let bx = x as i32 + shift;
+                    if bx < w {
+                        let bk = row + bx as usize * 4;
+                        let p: [u8; 4] = behind.data[bk..bk + 4].try_into().unwrap();
+                        match p[3] {
+                            0 => {}
+                            255 => *dst = darken(p, keep),
+                            _ => {
+                                let dimmed = darken(p, keep);
+                                blend_over(dst, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: p[3] }, 1.0);
                             }
-                            out = rounded;
-                        } else if p[3] != 0 {
-                            blend_over(&mut out, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, 1.0);
                         }
+                    }
+                } else {
+                    let fx = x as i32 - at;
+                    if fx >= w {
+                        continue;
+                    }
+                    let fk = row + fx as usize * 4;
+                    let p: [u8; 4] = front.data[fk..fk + 4].try_into().unwrap();
+                    let fast = x as i32 >= corner;
+                    let cover = if fast { 1.0 } else { front_cover(x as i32, y as i32, at, h, radius) };
+                    if cover >= 1.0 {
+                        match p[3] {
+                            0 => {}
+                            255 => *dst = p,
+                            _ => blend_over(dst, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, 1.0),
+                        }
+                    } else if cover > 0.0 {
+                        let mut rounded = *dst;
+                        let bx = x as i32 + shift;
+                        if bx < w {
+                            let bk = row + bx as usize * 4;
+                            let bp: [u8; 4] = behind.data[bk..bk + 4].try_into().unwrap();
+                            if bp[3] != 0 {
+                                let dimmed = darken(bp, keep);
+                                blend_over(&mut rounded, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: bp[3] }, 1.0);
+                            }
+                        }
+                        if p[3] != 0 {
+                            blend_over(&mut rounded, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, cover);
+                        }
+                        *dst = rounded;
                     } else {
-                        under(&mut out);
+                        let bx = x as i32 + shift;
+                        if bx < w {
+                            let bk = row + bx as usize * 4;
+                            let bp: [u8; 4] = behind.data[bk..bk + 4].try_into().unwrap();
+                            if bp[3] != 0 {
+                                let dimmed = darken(bp, keep);
+                                blend_over(dst, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: bp[3] }, 1.0);
+                            }
+                        }
                     }
                 }
-                self.data[k..k + 4].copy_from_slice(&out);
             }
         }
     }

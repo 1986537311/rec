@@ -3167,13 +3167,13 @@ pub fn output_edges(c: &Canvas, t: &Theme, f: &Fonts, top: f32, lines: &[String]
 /// Line `i` of `lines` over the whole of `c`, as its row of the card
 /// [`output_edges`] lays out. The card runs on past each end of the row
 /// that it goes on from, so only its first and last rows round it.
-pub fn output_row(c: &mut Canvas, t: &Theme, f: &Fonts, lines: &[String], i: usize) {
+pub fn output_row(c: &mut Canvas, t: &Theme, f: &Fonts, lines: &[String], i: usize, transparent: bool) {
     let m = &t.m;
     let pitch = m.dp(OUTPUT_PITCH_DP);
     let (base, above, _) = output_layout(t, f);
     let y0 = if i == 0 { 0.0 } else { -m.card_radius };
     let y1 = c.h as f32 + if i + 1 == lines.len() { 0.0 } else { m.card_radius };
-    c.clear(t.pal.bg);
+    c.clear(if transparent { t.pal.bg.with_alpha(0) } else { t.pal.bg });
     c.fill_round_rect(m.margin, y0, m.w as f32 - 2.0 * m.margin, y1 - y0, m.card_radius, t.pal.card);
     let (face, parts) = output_line(c, t, f, &lines[i]);
     let first = base + if i == 0 { above } else { 0.0 };

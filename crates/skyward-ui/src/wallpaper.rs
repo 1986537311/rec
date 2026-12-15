@@ -44,6 +44,12 @@ fn check_size(width: u32, height: u32) -> Result<()> {
 }
 
 impl Wallpaper {
+    /// A stable token for this picture's pixels, for caches keyed by the
+    /// picture chosen.
+    pub(crate) fn fingerprint(&self) -> usize {
+        Arc::as_ptr(&self.pixels) as *const u8 as usize
+    }
+
     /// The built-in default wallpaper for a screen of 'screen' pixels.
     pub fn default_for(screen: (u32, u32)) -> Result<Self> {
         Self::decode(DEFAULT_IMAGE, screen).context("decode the default wallpaper")

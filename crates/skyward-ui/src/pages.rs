@@ -206,6 +206,7 @@ const REBOOT_TARGETS: [(Text, Option<Text>); 6] = [
 fn sheet(cx: &Ctx, h: u32, bg: Rgba) -> Canvas {
     let w = cx.t.m.w;
     let Band { rows, cols } = cx.band.unwrap_or(Band { rows: (0, h), cols: (0, w) });
+    let bg = if cx.state.wallpaper.is_some() { bg.with_alpha(0) } else { bg };
     Canvas::band(w, h, rows.0..rows.1, cols.0..cols.1, bg)
 }
 
@@ -4265,7 +4266,7 @@ fn listing(
         }
         (None, Ok(entries)) => Some(files::rows(t, f, entries, action)),
     };
-    let pinned = Some(files::strip(t, f, top, &folder.path, skip));
+    let pinned = Some(files::strip(t, f, top, &folder.path, skip, cx.state.wallpaper.is_some()));
     Frame { bg, rows, pinned, ..Frame::new(t, c, Vec::new(), title, t.m.dp(files::STRIP_TOP_DP)) }
 }
 
@@ -4279,10 +4280,10 @@ pub fn row(screen: Screen, cx: &Ctx, i: usize, c: &mut Canvas) {
             let ticked = cx.state.ticked.as_ref().filter(|_| screen == Screen::Files).map(|ticked| ticked.contains(&entries[i].name));
             files::row(c, cx.t, cx.f, cx.state.lang, &entries[i], folder.listed, cx.state.zone(), ticked, cx.state.wallpaper.is_some());
         }
-        Screen::Installing => widgets::output_row(c, cx.t, cx.f, &cx.state.script_output, i),
+        Screen::Installing => widgets::output_row(c, cx.t, cx.f, &cx.state.script_output, i, cx.state.wallpaper.is_some()),
         Screen::PartWork => {
             let work = cx.state.part_work.as_ref().expect("the page of partition work shows work");
-            widgets::output_row(c, cx.t, cx.f, &work.output, i)
+            widgets::output_row(c, cx.t, cx.f, &work.output, i, cx.state.wallpaper.is_some())
         }
         other => unreachable!("{other:?} draws no list row by row"),
     }
