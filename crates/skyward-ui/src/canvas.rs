@@ -632,11 +632,11 @@ impl Canvas {
                 let behind_px: Option<[u8; 4]> = if (x + shift) < w { Some(behind.data[k + shift as usize * 4..k + shift as usize * 4 + 4].try_into().unwrap()) } else { None };
                 let under = |dst: &mut [u8; 4]| {
                     *dst = base;
-                    if let Some(p) = behind_px {
-                        if p[3] != 0 {
-                            let dimmed = darken(p, keep);
-                            blend_over(dst, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: p[3] }, 1.0);
-                        }
+                    if let Some(p) = behind_px
+                        && p[3] != 0
+                    {
+                        let dimmed = darken(p, keep);
+                        blend_over(dst, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: p[3] }, 1.0);
                     }
                 };
                 let mut out = base;
