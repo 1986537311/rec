@@ -1046,20 +1046,23 @@ mod tests {
             let t = app.theme();
             pages::render(Screen::Search, &Ctx { t: &t, f: &f, info: &i, state: &app.state, term: None, band: None })
         };
+        // A search long enough for more than a screen is drawn in the rows
+        // it holds; the page drawn whole holds those same rows.
+        let same = |drawn: &Frame, fresh: &Frame| {
+            let held = drawn.canvas.held();
+            let part = fresh.canvas.crop(0, held.start, drawn.canvas.w, held.len() as u32);
+            drawn.canvas.data == part.data
+        };
         for cap in [Cap::Char('b'), Cap::Char('f'), Cap::Space, Cap::Backspace, Cap::Shift, Cap::Char('q')] {
             let (x, y) = spot(&mut app, &f, &i, Action::Type(cap));
             app.touch(Touch::Down(0, x, y), &f, 0);
             assert!(app.frame.is_some() && !app.stale.is_empty() || cap == Cap::Shift, "{cap:?}: the key held is drawn again on its own");
             app.compose(&mut out, &f, &i, "12:00", 0);
-            assert!(app.frame.as_ref().unwrap().canvas.data == anew(&app).canvas.data, "{cap:?} held down");
+            assert!(same(app.frame.as_ref().unwrap(), &anew(&app)), "{cap:?} held down");
             app.touch(Touch::Up(0), &f, 0);
             app.compose(&mut out, &f, &i, "12:00", 0);
             let (drawn, fresh) = (app.frame.as_ref().unwrap(), anew(&app));
-            // A search long enough for more than a screen is drawn in the
-            // rows it holds; the page drawn whole holds those same rows.
-            let held = drawn.canvas.held();
-            let part = fresh.canvas.crop(0, held.start, drawn.canvas.w, held.len() as u32);
-            assert!(drawn.canvas.data == part.data, "{cap:?} typed");
+            assert!(same(drawn, &fresh), "{cap:?} typed");
             assert_eq!(drawn.hits.iter().map(|h| h.action).collect::<Vec<_>>(), fresh.hits.iter().map(|h| h.action).collect::<Vec<_>>(), "{cap:?} typed");
         }
         assert_eq!(app.state.search, "bfQ");
