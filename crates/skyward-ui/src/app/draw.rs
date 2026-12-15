@@ -222,11 +222,13 @@ impl App {
         if charge < 1.0 {
             self.compose_page(out, f, info, clock, now);
         }
+        let other_at = std::time::Instant::now();
         if charge > 0.0 {
             self.compose_charging(out, f, info, charge, now);
         }
         let curtain = self.curtain.level(now);
         out.dim(curtain);
+        self.compose_prof[5] += other_at.elapsed().as_micros() as u64;
         if charge > 0.0 || curtain > 0.0 || self.split_active() {
             self.wallpaper_force = true;
             self.wallpaper_rows.clear();
@@ -312,7 +314,9 @@ impl App {
             }
             return;
         }
+        let wall_at = std::time::Instant::now();
         self.paint_fixed_wallpaper(out);
+        self.compose_prof[0] += wall_at.elapsed().as_micros() as u64;
         if self.morph.is_some() {
             let w = self.pane_w();
             let opening = self.turn.as_ref().is_some_and(|t| !t.back);
@@ -328,12 +332,16 @@ impl App {
             };
             if let Some(m) = &self.morph {
                 if !m.at(now).1 {
-                    return self.compose_morph(out, f, info, clock, now, caret_on);
+                    let morph_at = std::time::Instant::now();
+                    let result = self.compose_morph(out, f, info, clock, now, caret_on);
+                    self.compose_prof[4] += morph_at.elapsed().as_micros() as u64;
+                    return result;
                 }
                 self.morph = None;
             }
         }
         self.compose_detail(out, f, info, now);
+        let top_at = std::time::Instant::now();
         let t = self.theme();
         self.draw_back_cue(out, &t, now);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status);
@@ -343,6 +351,7 @@ impl App {
         if let Some((text, _)) = &self.toast {
             widgets::toast(out, &t, f, text, self.held_below());
         }
+        self.compose_prof[5] += top_at.elapsed().as_micros() as u64;
     }
 
     /// The top of what the page showing holds at the bottom of the screen,
@@ -364,13 +373,17 @@ impl App {
     /// Compose the active content pane onto `out` (width `pane_w()`), including
     /// its scrolling/sliding transitions and edge-swipe back cue.
     fn compose_detail(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, now: u64) {
+        let detail_at = std::time::Instant::now();
+        let (mut p_render, mut p_paint, mut p_slide) = (0u64, 0u64, 0u64);
         let w = self.pane_w();
         // A page opened is drawn from its left edge as it slides in.
         let opening = self.turn.as_ref().is_some_and(|t| !t.back);
         // A wallpaper page is drawn whole at once, so no glyph lands in
         // chunks as it slides in or changes shape while the page settles.
         let wide = if opening && self.state.wallpaper.is_none() { 0 } else { w };
+        let at = std::time::Instant::now();
         self.render(f, info, wide);
+        p_render += at.elapsed().as_micros() as u64;
         let screen = self.screen();
         let scroll = self.top().1;
         let offset = (scroll + self.overscroll(now)).round();
@@ -425,8 +438,10 @@ impl App {
                 }
                 _ => w,
             };
+            let at = std::time::Instant::now();
             self.draw_cols(f, info, wide);
             self.draw_rows(f, info, offset, offset + self.h as f32);
+            p_render += at.elapsed().as_micros() as u64;
         }
         // The row a finger holds, drawn once more as held down when it
         // starts darkening, and only that row: a finger that moves on
@@ -467,11 +482,13 @@ impl App {
                 let wallpaper_on = self.state.wallpaper.is_some();
                 if !back && at >= w as i32 {
                     let left = &self.turn.as_ref().expect("sliding").left;
+                    let at_slide = std::time::Instant::now();
                     if wallpaper_on {
                         out.slide_over(left, left, at, shift, dim, slide_corners);
                     } else {
                         out.slide(left, left, at, shift, dim, slide_corners);
                     }
+                    p_slide += at_slide.elapsed().as_micros() as u64;
                 } else {
                     let still = self.frame.as_ref().is_some_and(|fr| fr.hero.is_none());
                     let page = match self.layer.take() {
@@ -486,25 +503,37 @@ impl App {
                                 // clear the reused layer before drawing it.
                                 c.clear(Rgba { r: 0, g: 0, b: 0, a: 0 });
                             }
+                            let at = std::time::Instant::now();
                             self.paint_page(&mut c, &t, Some((f, info)), &view);
+                            p_paint += at.elapsed().as_micros() as u64;
                             c
                         }
                     };
                     let turn = self.turn.as_ref().expect("sliding");
                     let (front, behind) = if back { (&turn.left, &page) } else { (&page, &turn.left) };
+                    let at_slide = std::time::Instant::now();
                     if wallpaper_on {
                         out.slide_over(front, behind, at, shift, dim, slide_corners);
                     } else {
                         out.slide(front, behind, at, shift, dim, slide_corners);
                     }
+                    p_slide += at_slide.elapsed().as_micros() as u64;
                     self.layer = Some((view, page));
                 }
             }
             None => {
                 self.layer = None;
+                let at = std::time::Instant::now();
                 self.paint_page(out, &t, Some((f, info)), &view);
+                p_paint += at.elapsed().as_micros() as u64;
             }
         }
+        let total = detail_at.elapsed().as_micros() as u64;
+        let other = total.saturating_sub(p_render + p_paint + p_slide);
+        self.compose_prof[1] += p_render;
+        self.compose_prof[2] += p_paint;
+        self.compose_prof[3] += p_slide;
+        self.compose_prof[5] += other;
         self.shown = Some(view);
     }
 

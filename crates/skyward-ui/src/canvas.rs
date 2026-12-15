@@ -134,9 +134,36 @@ fn kept(n: usize) -> Vec<u8> {
 }
 
 // Drawing primitives take geometry plus style as plain arguments.
+#[inline(always)]
+fn overlay_px(d: &mut [u8], s: &[u8]) {
+    let a = s[3] as u32;
+    if a == 0 {
+        return;
+    }
+    if a == 255 {
+        d.copy_from_slice(s);
+        return;
+    }
+    if d[3] == 255 {
+        let inv = 255 - a;
+        let mix = |sv: u8, dv: u8| {
+            let x = sv as u32 * a + dv as u32 * inv + 127;
+            ((x + 1 + (x >> 8)) >> 8) as u8
+        };
+        d[0] = mix(s[0], d[0]);
+        d[1] = mix(s[1], d[1]);
+        d[2] = mix(s[2], d[2]);
+    } else if d[3] == 0 {
+        d.copy_from_slice(&[s[0], s[1], s[2], a as u8]);
+    } else {
+        blend_over(d, Rgba { r: s[0], g: s[1], b: s[2], a: s[3] }, 1.0);
+    }
+}
+
 /// Lay a row of pixels over the row behind it: clear sixteen-pixel runs
-/// pass without touching the destination, solid runs copy whole, and only
-/// mixed runs blend a pixel at a time. Returns whether any pixel landed.
+/// pass without touching the destination, solid runs copy whole, uniform
+/// translucent runs mix without branches, and only mixed runs blend a
+/// pixel at a time. Returns whether any pixel landed.
 fn overlay_span(dst: &mut [u8], src: &[u8]) -> bool {
     debug_assert_eq!(dst.len(), src.len());
     let n = dst.len() / 4;
@@ -145,10 +172,12 @@ fn overlay_span(dst: &mut [u8], src: &[u8]) -> bool {
     while x < n {
         if x + 16 <= n {
             let s = &src[x * 4..(x + 16) * 4];
-            let (mut clear, mut solid) = (0u8, 255u8);
+            let first = s[3];
+            let (mut clear, mut solid, mut same) = (0u8, 255u8, true);
             for p in s.as_chunks::<4>().0 {
                 clear |= p[3];
                 solid &= p[3];
+                same &= p[3] == first;
             }
             if clear == 0 {
                 x += 16;
@@ -160,19 +189,37 @@ fn overlay_span(dst: &mut [u8], src: &[u8]) -> bool {
                 x += 16;
                 continue;
             }
+            if same {
+                let d = &mut dst[x * 4..(x + 16) * 4];
+                let opaque = d.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
+                if opaque {
+                    let a = first as u32;
+                    let inv = 255 - a;
+                    for (d, s) in d.as_chunks_mut::<4>().0.iter_mut().zip(s.as_chunks::<4>().0) {
+                        let sp = *s;
+                        let dp = *d;
+                        let mix = |sv: u8, dv: u8| {
+                            let v = sv as u32 * a + dv as u32 * inv + 127;
+                            ((v + 1 + (v >> 8)) >> 8) as u8
+                        };
+                        *d = [
+                            mix(sp[0], dp[0]),
+                            mix(sp[1], dp[1]),
+                            mix(sp[2], dp[2]),
+                            255,
+                        ];
+                    }
+                    any = true;
+                    x += 16;
+                    continue;
+                }
+            }
         }
         let d = &mut dst[x * 4..x * 4 + 4];
         let s = &src[x * 4..x * 4 + 4];
-        match s[3] {
-            0 => {}
-            255 => {
-                d.copy_from_slice(s);
-                any = true;
-            }
-            a => {
-                blend_over(d, Rgba { r: s[0], g: s[1], b: s[2], a }, 1.0);
-                any = true;
-            }
+        if s[3] != 0 {
+            overlay_px(d, s);
+            any = true;
         }
         x += 1;
     }
@@ -187,10 +234,12 @@ fn dim_span(dst: &mut [u8], src: &[u8], keep: u32) {
     while x < n {
         if x + 16 <= n {
             let s = &src[x * 4..(x + 16) * 4];
-            let (mut clear, mut solid) = (0u8, 255u8);
+            let first = s[3];
+            let (mut clear, mut solid, mut same) = (0u8, 255u8, true);
             for p in s.as_chunks::<4>().0 {
                 clear |= p[3];
                 solid &= p[3];
+                same &= p[3] == first;
             }
             if clear == 0 {
                 x += 16;
@@ -203,6 +252,30 @@ fn dim_span(dst: &mut [u8], src: &[u8], keep: u32) {
                 x += 16;
                 continue;
             }
+            if same {
+                let d = &mut dst[x * 4..(x + 16) * 4];
+                let opaque = d.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
+                if opaque {
+                    let a = first as u32;
+                    let inv = 255 - a;
+                    for (d, s) in d.as_chunks_mut::<4>().0.iter_mut().zip(s.as_chunks::<4>().0) {
+                        let sp = darken(*s, keep);
+                        let dp = *d;
+                        let mix = |sv: u8, dv: u8| {
+                            let v = sv as u32 * a + dv as u32 * inv + 127;
+                            ((v + 1 + (v >> 8)) >> 8) as u8
+                        };
+                        *d = [
+                            mix(sp[0], dp[0]),
+                            mix(sp[1], dp[1]),
+                            mix(sp[2], dp[2]),
+                            255,
+                        ];
+                    }
+                    x += 16;
+                    continue;
+                }
+            }
         }
         let d = &mut dst[x * 4..x * 4 + 4];
         let p = &src[x * 4..x * 4 + 4];
@@ -210,7 +283,8 @@ fn dim_span(dst: &mut [u8], src: &[u8], keep: u32) {
             d.copy_from_slice(&darken(p.try_into().unwrap(), keep));
         } else if p[3] != 0 {
             let dimmed = darken(p.try_into().unwrap(), keep);
-            blend_over(d, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: p[3] }, 1.0);
+            let laid = [dimmed[0], dimmed[1], dimmed[2], p[3]];
+            overlay_px(d, &laid);
         }
         x += 1;
     }

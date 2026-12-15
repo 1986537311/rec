@@ -1756,6 +1756,9 @@ pub struct App {
     /// Force the next frame to copy the whole wallpaper base, as after
     /// the panel went dark or a transition filled the screen.
     wallpaper_force: bool,
+    /// Microseconds accumulated by compose stages since the runtime last
+    /// took them: wallpaper, render/rows, page paint, slide, morph, other.
+    compose_prof: [u64; 6],
     /// A page sliding in over the page left, or off over the page gone
     /// back to.
     turn: Option<Turn>,
@@ -1855,6 +1858,7 @@ impl App {
             wallpaper_rows: Vec::new(),
             wallpaper_cur: Vec::new(),
             wallpaper_force: true,
+            compose_prof: [0; 6],
             turn: None,
             layer: None,
             stale: Vec::new(),
@@ -1974,6 +1978,11 @@ impl App {
     /// Whether the panel needs a new frame since the last call.
     pub fn take_dirty(&mut self) -> bool {
         std::mem::take(&mut self.dirty)
+    }
+
+    /// Take the compose stage microseconds gathered since the last call.
+    pub fn take_compose_profile(&mut self) -> [u64; 6] {
+        std::mem::replace(&mut self.compose_prof, [0; 6])
     }
 
     /// The screen buffer was cleared or hidden outside the pages: the next

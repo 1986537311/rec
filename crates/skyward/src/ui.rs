@@ -2142,10 +2142,11 @@ impl<'a> Pages<'a> {
                 st.wait_max = st.wait_max.max(wait);
                 let elapsed_ms = st.since.elapsed().as_millis().max(1);
                 if elapsed_ms >= 1000 {
+                    let prof = self.app.take_compose_profile();
                     let n = st.frames as f64;
                     let fps = n * 1000.0 / elapsed_ms as f64;
                     let avg = |sum: u128| sum as f64 / n / 1000.0;
-                    let msg = format!(
+                    let mut msg = format!(
                         "frame {:?}: {fps:.1} fps, {panel}, {} frames in {elapsed_ms} ms | compose avg {:.2} max {:.2} ms | present avg {:.2} max {:.2} ms | copy avg {:.2} max {:.2} ms | flip-wait avg {:.2} max {:.2} ms",
                         screen,
                         st.frames,
@@ -2158,6 +2159,15 @@ impl<'a> Pages<'a> {
                         avg(st.wait_sum),
                         st.wait_max as f64 / 1000.0,
                     );
+                    msg.push_str(&format!(
+                        " | stages wall {:.2} rows {:.2} paint {:.2} slide {:.2} morph {:.2} other {:.2} ms",
+                        prof[0] as f64 / n / 1000.0,
+                        prof[1] as f64 / n / 1000.0,
+                        prof[2] as f64 / n / 1000.0,
+                        prof[3] as f64 / n / 1000.0,
+                        prof[4] as f64 / n / 1000.0,
+                        prof[5] as f64 / n / 1000.0,
+                    ));
                     let _ = skyward_sys::kmsg(&msg);
                     st.reset();
                 }

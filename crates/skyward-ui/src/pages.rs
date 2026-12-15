@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use crate::app::{
     Action, AutoRoot, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, KernelSuEnd, Keys, LeftOut, LeftOutWhy, Log,
@@ -2019,6 +2020,11 @@ fn keyboard_hits(c: &mut Canvas, t: &Theme, f: &Fonts, s: &State, enter: &str, o
     top
 }
 
+thread_local! {
+    /// The search keyboard last drawn and its hits in screen coordinates.
+    static SEARCH_KEYBOARD: RefCell<Option<(String, Canvas, Vec<Hit>)>> = const { RefCell::new(None) };
+}
+
 /// Finding a feature or partition: the field where the title would be, the
 /// button that leaves the search beside it, what it finds, and the
 /// keyboard.
@@ -2056,16 +2062,27 @@ pub fn search(cx: &Ctx) -> Frame {
     bottom += widgets::keyboard_height(t);
     let find = l.pick(texts::search::SEARCH);
     let h = widgets::keyboard_height(t) as u32;
-    let mut keys = Canvas::new(m.w, h);
-    let caps = widgets::keyboard(&mut keys, t, f, s.lang, 0.0, s.layer, &s.keys_held(), find, false);
     let kb_top = m.h as f32 - h as f32;
-    let keyboard_hits: Vec<Hit> = caps
-        .into_iter()
-        .map(|(mut rect, cap)| {
-            rect.y += kb_top;
-            Hit { rect, action: Action::Type(cap) }
-        })
-        .collect();
+    let key = format!("{}|{:?}|{:?}|{:?}|{}|{}|{}|{}", t.dark, s.lang, s.layer, s.keys_held(), find, m.w, h, kb_top);
+    let (keys, keyboard_hits) = SEARCH_KEYBOARD.with(|cache| {
+        let mut slot = cache.borrow_mut();
+        if let Some((held, keys, hits)) = &*slot
+            && *held == key
+        {
+            return (keys.clone(), hits.clone());
+        }
+        let mut keys = Canvas::new(m.w, h);
+        let caps = widgets::keyboard(&mut keys, t, f, s.lang, 0.0, s.layer, &s.keys_held(), find, false);
+        let hits: Vec<Hit> = caps
+            .into_iter()
+            .map(|(mut rect, cap)| {
+                rect.y += kb_top;
+                Hit { rect, action: Action::Type(cap) }
+            })
+            .collect();
+        *slot = Some((key, keys.clone(), hits.clone()));
+        (keys, hits)
+    });
     if let Some(rect) = field.clear {
         out.push(Hit { rect, action: Action::ClearSearch });
     }
