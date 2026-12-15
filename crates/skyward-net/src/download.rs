@@ -434,11 +434,23 @@ pub fn fetch_sized_parallel(
         existing += have;
         segs.push(Seg { path: seg_path, start, need, have });
     }
+    // A different connection count leaves segments of another split; they
+    // are of this file and are cleared, while the ones just listed stay.
+    if let Ok(entries) = fs::read_dir(temp) {
+        let prefix = format!("{base}.p");
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with(&prefix) && !segs.iter().any(|seg| seg.path == entry.path()) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
     let room = skyward_block::mount::space(dir).with_context(|| format!("read the free space of {}", dir.display()))?.available;
     if total.saturating_sub(existing) > room {
         bail!(NoRoom { needed: total - existing, free: room });
     }
     let done = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(existing));
+    let cancel = std::sync::Arc::new(AtomicBool::new(false));
     let mut results = Vec::new();
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
@@ -446,7 +458,8 @@ pub fn fetch_sized_parallel(
             let agent = agent.clone();
             let url = url.to_string();
             let done = done.clone();
-            handles.push(scope.spawn(move || download_segment(&agent, &url, seg, &done, stop)));
+            let cancel = cancel.clone();
+            handles.push(scope.spawn(move || download_segment(&agent, &url, seg, &done, stop, &cancel)));
         }
         loop {
             progress(Progress::Downloading { done: done.load(Ordering::Relaxed).min(total), total });
@@ -459,10 +472,21 @@ pub fn fetch_sized_parallel(
             results.push(handle.join().unwrap_or_else(|_| Err(anyhow!("a download thread panicked"))));
         }
     });
-    if let Some(e) = results.into_iter().find_map(Result::err) {
+    let mut first_error = None;
+    let mut stopped = false;
+    for result in results {
+        if let Err(e) = result {
+            if e.is::<crate::Stopped>() {
+                stopped = true;
+            } else if first_error.is_none() {
+                first_error = Some(e);
+            }
+        }
+    }
+    if let Some(e) = first_error {
         return Err(e);
     }
-    if stop.load(Ordering::Relaxed) {
+    if stopped || stop.load(Ordering::Relaxed) {
         bail!(crate::Stopped);
     }
     let part = partial(path);
@@ -498,6 +522,22 @@ fn download_segment(
     seg: &Seg,
     done: &std::sync::atomic::AtomicU64,
     stop: &AtomicBool,
+    cancel: &AtomicBool,
+) -> Result<()> {
+    let result = copy_segment(agent, url, seg, done, stop, cancel);
+    if result.is_err() {
+        cancel.store(true, Ordering::Relaxed);
+    }
+    result
+}
+
+fn copy_segment(
+    agent: &ureq::Agent,
+    url: &str,
+    seg: &Seg,
+    done: &std::sync::atomic::AtomicU64,
+    stop: &AtomicBool,
+    cancel: &AtomicBool,
 ) -> Result<()> {
     if seg.have >= seg.need {
         return Ok(());
@@ -527,7 +567,7 @@ fn download_segment(
     let mut buf = vec![0u8; 256 * 1024];
     let mut got = have;
     while got < seg.need {
-        if stop.load(Ordering::Relaxed) {
+        if stop.load(Ordering::Relaxed) || cancel.load(Ordering::Relaxed) {
             bail!(crate::Stopped);
         }
         let n = body.read(&mut buf).context("download the package")?;

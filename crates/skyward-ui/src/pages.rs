@@ -3786,9 +3786,9 @@ pub fn firmware_servers(cx: &Ctx) -> Frame {
         }
     }
     let note = l.among(
-        "手动选择某个服务器后，官方包下载固定优先使用它并持久保存；自动测速会优先选速度快且支持多线程（Range）的服务器。分片保存在 Download/Skyward_temp，合并完成后的刷机包放在 Download 根目录；重启后再次点同一版本下载可续传。",
-        "手動選擇某個伺服器後，官方包下載固定優先使用它並持久儲存；自動測速會優先選速度快且支援多執行緒（Range）的伺服器。分片儲存在 Download/Skyward_temp，合併完成後的刷機包放在 Download 根目錄；重啟後再次點同一版本下載可續傳。",
-        "A server chosen here is kept and used first; automatic picks a fast Range-capable server before others. Parts stay in Download/Skyward_temp and the merged ROM lands in Download; picking the same version again after a restart resumes it.",
+        "手动选择某个服务器后，官方包下载固定优先使用它并持久保存；自动测速会优先选速度快且支持多线程（Range）的服务器。分片保存在 Download/Skyward_temp，合并成功并校验大小后自动删除分片，刷机包放在 Download 根目录；重启后再次点同一版本下载可续传。",
+        "手動選擇某個伺服器後，官方包下載固定優先使用它並持久儲存；自動測速會優先選速度快且支援多執行緒（Range）的伺服器。分片儲存在 Download/Skyward_temp，合併成功並校驗大小後自動刪除分片，刷機包放在 Download 根目錄；重啟後再次點同一版本下載可續傳。",
+        "A server chosen here is kept and used first; automatic picks a fast Range-capable server before others. Parts stay in Download/Skyward_temp, are deleted after the merged file passes its size check, and the ROM lands in Download; picking the same version again after a restart resumes it.",
     );
     y = widgets::footnote(&mut c, t, f, y + t.m.card_gap, note);
     Frame::new(t, fit(c, t, y), out, l.among("下载服务器设置", "下載伺服器設定", "Download servers"), top)
