@@ -2080,10 +2080,23 @@ impl<'a> Pages<'a> {
         if panel.is_some() {
             // A display turned off comes on again with a frame drawn for it.
             if self.app.take_dirty() || !self.surface.is_on() {
+                if !self.surface.is_on() {
+                    self.app.invalidate_screen_base();
+                }
                 let t0 = Instant::now();
                 self.app.compose(&mut self.screen, &self.fonts, &self.info, &self.shown_clock, now);
+                let composed = t0.elapsed().as_millis();
+                let p0 = Instant::now();
                 self.surface.present(&self.screen)?;
-                eprintln!("frame {:?} in {} ms", self.app.screen(), t0.elapsed().as_millis());
+                let presented = p0.elapsed().as_millis();
+                eprintln!(
+                    "frame {:?} in {} ms (compose {} ms, present {} ms, {} Hz)",
+                    self.app.screen(),
+                    t0.elapsed().as_millis(),
+                    composed,
+                    presented,
+                    self.surface.refresh_hz()
+                );
                 if let Some(path) = self.dump {
                     fs::write(path, &self.screen.data).with_context(|| format!("write {}", path.display()))?;
                 }
@@ -2095,6 +2108,7 @@ impl<'a> Pages<'a> {
             // to 0 and the display off, so an OLED that floors the backlight
             // above zero rather than cutting it shows nothing as it goes off.
             self.screen.data.fill(0);
+            self.app.invalidate_screen_base();
             self.surface.present(&self.screen)?;
             self.surface.settle()?;
             self.blanked = true;

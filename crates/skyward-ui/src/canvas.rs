@@ -135,6 +135,88 @@ fn kept(n: usize) -> Vec<u8> {
 
 // Drawing primitives take geometry plus style as plain arguments.
 #[allow(clippy::too_many_arguments)]
+/// Lay a row of pixels over the row behind it: clear sixteen-pixel runs
+/// pass without touching the destination, solid runs copy whole, and only
+/// mixed runs blend a pixel at a time. Returns whether any pixel landed.
+fn overlay_span(dst: &mut [u8], src: &[u8]) -> bool {
+    debug_assert_eq!(dst.len(), src.len());
+    let n = dst.len() / 4;
+    let mut any = false;
+    let mut x = 0;
+    while x < n {
+        if x + 16 <= n {
+            let s = &src[x * 4..(x + 16) * 4];
+            let (mut clear, mut solid) = (0u8, 255u8);
+            for p in s.as_chunks::<4>().0 {
+                clear |= p[3];
+                solid &= p[3];
+            }
+            if clear == 0 {
+                x += 16;
+                continue;
+            }
+            if solid == 255 {
+                dst[x * 4..(x + 16) * 4].copy_from_slice(s);
+                any = true;
+                x += 16;
+                continue;
+            }
+        }
+        let d = &mut dst[x * 4..x * 4 + 4];
+        let s = &src[x * 4..x * 4 + 4];
+        match s[3] {
+            0 => {}
+            255 => {
+                d.copy_from_slice(s);
+                any = true;
+            }
+            a => {
+                blend_over(d, Rgba { r: s[0], g: s[1], b: s[2], a }, 1.0);
+                any = true;
+            }
+        }
+        x += 1;
+    }
+    any
+}
+
+/// Lay a darkened row over the row behind it, with the same run fast paths.
+fn dim_span(dst: &mut [u8], src: &[u8], keep: u32) {
+    debug_assert_eq!(dst.len(), src.len());
+    let n = dst.len() / 4;
+    let mut x = 0;
+    while x < n {
+        if x + 16 <= n {
+            let s = &src[x * 4..(x + 16) * 4];
+            let (mut clear, mut solid) = (0u8, 255u8);
+            for p in s.as_chunks::<4>().0 {
+                clear |= p[3];
+                solid &= p[3];
+            }
+            if clear == 0 {
+                x += 16;
+                continue;
+            }
+            if solid == 255 {
+                for (d, p) in dst[x * 4..(x + 16) * 4].as_chunks_mut::<4>().0.iter_mut().zip(s.as_chunks::<4>().0) {
+                    *d = darken(*p, keep);
+                }
+                x += 16;
+                continue;
+            }
+        }
+        let d = &mut dst[x * 4..x * 4 + 4];
+        let p = &src[x * 4..x * 4 + 4];
+        if p[3] == 255 {
+            d.copy_from_slice(&darken(p.try_into().unwrap(), keep));
+        } else if p[3] != 0 {
+            let dimmed = darken(p.try_into().unwrap(), keep);
+            blend_over(d, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: p[3] }, 1.0);
+        }
+        x += 1;
+    }
+}
+
 impl Canvas {
     pub fn new(w: u32, h: u32) -> Self {
         Self::filled(w, h, Rgba { r: 0, g: 0, b: 0, a: 0 })
@@ -563,7 +645,7 @@ impl Canvas {
     /// `src` holds.
     /// Composite held source rows over a whole destination without copying
     /// transparent pixels. Used by fixed wallpaper layers.
-    pub fn overlay_rows(&mut self, src: &Canvas, from: i32, to: i32, y: i32) {
+    pub fn overlay_rows(&mut self, src: &Canvas, from: i32, to: i32, y: i32) -> Vec<(u32, u32)> {
         assert_eq!(src.w, self.w);
         assert!(self.whole());
         let skip = (-from).max(0);
@@ -571,24 +653,37 @@ impl Canvas {
         let n = (to - from).max(0);
         let first = (-y).clamp(0, n);
         let last = (self.h as i32 - y).clamp(first, n);
-        if first == last { return; }
+        if first == last {
+            return Vec::new();
+        }
         let held = src.held();
         assert!(held.start as i32 <= from + first && from + last <= held.end as i32);
         assert_eq!(src.cols(), 0..src.w);
         let stride = self.w as usize * 4;
+        let mut touched = Vec::new();
+        let mut run: Option<(u32, u32)> = None;
         for row in first..last {
             let at = src.at(0, from + row);
             let dst = (y + row) as usize * stride;
             let src_row = &src.data[at..at + stride];
             let dst_row = &mut self.data[dst..dst + stride];
-            for (d, s) in dst_row.as_chunks_mut::<4>().0.iter_mut().zip(src_row.as_chunks::<4>().0) {
-                match s[3] {
-                    0 => {}
-                    255 => *d = *s,
-                    _ => blend_over(d, Rgba { r: s[0], g: s[1], b: s[2], a: s[3] }, 1.0),
+            if overlay_span(dst_row, src_row) {
+                let at = (y + row) as u32;
+                match &mut run {
+                    Some((_, end)) if *end + 1 == at => *end = at + 1,
+                    _ => {
+                        if let Some(done) = run.take() {
+                            touched.push(done);
+                        }
+                        run = Some((at, at + 1));
+                    }
                 }
             }
         }
+        if let Some(done) = run {
+            touched.push(done);
+        }
+        touched
     }
 
     /// Blend held rows of a page canvas over this one, skipping the pixels
@@ -609,15 +704,18 @@ impl Canvas {
         assert!(held.start as i32 <= from + first && from + last <= held.end as i32);
         assert_eq!(src.cols(), 0..src.w);
         let expected = [bg.r, bg.g, bg.b, bg.a];
+        let stride = self.w as usize * 4;
         for row in first..last {
             let at = src.at(0, from + row);
+            let dst = (y + row) as usize * stride;
+            let src_row = &src.data[at..at + stride];
+            let dst_row = &mut self.data[dst..dst + stride];
             for x in 0..self.w as usize {
-                let p = &src.data[at + x * 4..at + x * 4 + 4];
+                let p = &src_row[x * 4..x * 4 + 4];
                 if p[3] == 0 || p == expected {
                     continue;
                 }
-                let dst = (y + row) as usize * self.w as usize * 4 + x * 4;
-                blend_over(&mut self.data[dst..dst + 4], Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, 1.0);
+                blend_over(&mut dst_row[x * 4..x * 4 + 4], Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, 1.0);
             }
         }
     }
@@ -631,68 +729,64 @@ impl Canvas {
         let (at, shift) = (at.clamp(0, w), shift.clamp(0, w));
         let keep = ((1.0 - dim.clamp(0.0, 1.0)) * 256.0).round() as u32;
         let stride = self.w as usize * 4;
-        let corner = at + radius.ceil() as i32;
+        let behind_count = at.min(w.saturating_sub(shift)) as usize;
+        let at_u = at as usize;
+        let corner_end = (at + radius.ceil() as i32).clamp(at, w) as usize;
         for y in 0..h as usize {
             let row = y * stride;
-            for x in 0..w as usize {
-                let k = row + x * 4;
-                let dst: &mut [u8; 4] = (&mut self.data[k..k + 4]).try_into().unwrap();
-                if (x as i32) < at {
+            let dst_row = &mut self.data[row..row + stride];
+            if behind_count > 0 {
+                let src = &behind.data[row + shift as usize * 4..row + (shift as usize + behind_count) * 4];
+                dim_span(&mut dst_row[..behind_count * 4], src, keep);
+            }
+            if at >= w {
+                continue;
+            }
+            for x in at_u..corner_end {
+                let fk = row + (x - at_u) * 4;
+                let p: [u8; 4] = front.data[fk..fk + 4].try_into().unwrap();
+                let cover = front_cover(x as i32, y as i32, at, h, radius);
+                let dst: &mut [u8; 4] = (&mut dst_row[x * 4..x * 4 + 4]).try_into().unwrap();
+                if cover <= 0.0 {
                     let bx = x as i32 + shift;
                     if bx < w {
                         let bk = row + bx as usize * 4;
-                        let p: [u8; 4] = behind.data[bk..bk + 4].try_into().unwrap();
-                        match p[3] {
-                            0 => {}
-                            255 => *dst = darken(p, keep),
-                            _ => {
-                                let dimmed = darken(p, keep);
-                                blend_over(dst, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: p[3] }, 1.0);
-                            }
+                        let bp: [u8; 4] = behind.data[bk..bk + 4].try_into().unwrap();
+                        if bp[3] != 0 {
+                            let dimmed = darken(bp, keep);
+                            blend_over(dst, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: bp[3] }, 1.0);
                         }
+                    }
+                } else if cover >= 1.0 {
+                    if p[3] == 255 {
+                        *dst = p;
+                    } else if p[3] != 0 {
+                        blend_over(dst, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, 1.0);
                     }
                 } else {
-                    let fx = x as i32 - at;
-                    if fx >= w {
-                        continue;
-                    }
-                    let fk = row + fx as usize * 4;
-                    let p: [u8; 4] = front.data[fk..fk + 4].try_into().unwrap();
-                    let fast = x as i32 >= corner;
-                    let cover = if fast { 1.0 } else { front_cover(x as i32, y as i32, at, h, radius) };
-                    if cover >= 1.0 {
-                        match p[3] {
-                            0 => {}
-                            255 => *dst = p,
-                            _ => blend_over(dst, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, 1.0),
-                        }
-                    } else if cover > 0.0 {
-                        let mut rounded = *dst;
-                        let bx = x as i32 + shift;
-                        if bx < w {
-                            let bk = row + bx as usize * 4;
-                            let bp: [u8; 4] = behind.data[bk..bk + 4].try_into().unwrap();
-                            if bp[3] != 0 {
-                                let dimmed = darken(bp, keep);
-                                blend_over(&mut rounded, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: bp[3] }, 1.0);
-                            }
-                        }
-                        if p[3] != 0 {
-                            blend_over(&mut rounded, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, cover);
-                        }
-                        *dst = rounded;
-                    } else {
-                        let bx = x as i32 + shift;
-                        if bx < w {
-                            let bk = row + bx as usize * 4;
-                            let bp: [u8; 4] = behind.data[bk..bk + 4].try_into().unwrap();
-                            if bp[3] != 0 {
-                                let dimmed = darken(bp, keep);
-                                blend_over(dst, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: bp[3] }, 1.0);
-                            }
+                    let mut rounded = *dst;
+                    let bx = x as i32 + shift;
+                    if bx < w {
+                        let bk = row + bx as usize * 4;
+                        let bp: [u8; 4] = behind.data[bk..bk + 4].try_into().unwrap();
+                        if bp[3] != 0 {
+                            let dimmed = darken(bp, keep);
+                            blend_over(&mut rounded, Rgba { r: dimmed[0], g: dimmed[1], b: dimmed[2], a: bp[3] }, 1.0);
                         }
                     }
+                    if p[3] != 0 {
+                        blend_over(&mut rounded, Rgba { r: p[0], g: p[1], b: p[2], a: p[3] }, cover);
+                    }
+                    *dst = rounded;
                 }
+            }
+            let start = corner_end.max(at_u);
+            if start < w as usize {
+                let fx = start - at_u;
+                let count = w as usize - start;
+                let fk = row + fx * 4;
+                let src = &front.data[fk..fk + count * 4];
+                overlay_span(&mut dst_row[start * 4..(start + count) * 4], src);
             }
         }
     }

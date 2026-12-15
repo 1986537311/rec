@@ -12,6 +12,10 @@ pub trait Surface {
     fn present(&mut self, canvas: &Canvas) -> Result<()>;
     /// Wait until the frame presented last is on the panel.
     fn settle(&mut self) -> Result<()>;
+    /// The refresh rate of the mode the panel is running, in hertz.
+    fn refresh_hz(&self) -> u32 {
+        60
+    }
 }
 
 /// How Qualcomm's display driver drives a mode, from the text of the
@@ -510,11 +514,20 @@ pub mod kms {
         slow: bool,
         w: u32,
         h: u32,
+        /// The refresh rate of the mode the panel runs, including its
+        /// fastest after waking.
+        hz: u32,
         order: Order,
         summary: String,
     }
 
     impl KmsSurface {
+        /// The refresh rate of the panel's fastest mode.
+        #[allow(dead_code)]
+        pub fn refresh_hz(&self) -> u32 {
+            self.hz
+        }
+
         pub fn open(path: &str) -> Result<Self> {
             let card = open_card(path)?;
             let res = card.resource_handles().context("read KMS resources")?;
@@ -744,6 +757,7 @@ pub mod kms {
                 lp,
                 power: Power::On,
                 slow: false,
+                hz: mode.vrefresh() as u32,
                 w,
                 h,
                 order,
@@ -842,6 +856,10 @@ pub mod kms {
     }
 
     impl Surface for KmsSurface {
+        fn refresh_hz(&self) -> u32 {
+            self.hz
+        }
+
         fn size(&self) -> (u32, u32) {
             (self.w, self.h)
         }

@@ -4,6 +4,10 @@
 
 use super::*;
 
+fn menu_open(frame: &Frame) -> bool {
+    frame.menu.is_some()
+}
+
 impl App {
     /// What the status bar shows, its clock reading `clock`: the battery,
     /// the network joined, the data partition's lock, the slot the system
@@ -225,7 +229,29 @@ impl App {
         if charge > 0.0 {
             self.compose_charging(out, f, info, charge, now);
         }
-        out.dim(self.curtain.level(now));
+        let curtain = self.curtain.level(now);
+        out.dim(curtain);
+        if charge > 0.0 || curtain > 0.0 || self.split_active() {
+            self.wallpaper_force = true;
+            self.wallpaper_rows.clear();
+            self.wallpaper_cur.clear();
+            return;
+        }
+        let mut cur = std::mem::take(&mut self.wallpaper_cur);
+        for row in &mut cur {
+            row.0 = row.0.min(out.h);
+            row.1 = row.1.min(out.h);
+        }
+        cur.retain(|&(a, b)| a < b);
+        cur.sort_unstable();
+        let mut rows: Vec<(u32, u32)> = Vec::new();
+        for (a, b) in cur {
+            match rows.last_mut() {
+                Some((_, end)) if *end >= a => *end = (*end).max(b),
+                _ => rows.push((a, b)),
+            }
+        }
+        self.wallpaper_rows = rows;
     }
 
     /// The charging screen, `level` of the way over the page drawn on `out`.
@@ -315,6 +341,9 @@ impl App {
         let t = self.theme();
         self.draw_back_cue(out, &t, now);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status);
+        if self.toast.is_some() || self.turn.is_some() || self.cue.is_some() || matches!(self.drag, Drag::Edge { .. }) {
+            self.mark_all_rows(out.h);
+        }
         if let Some((text, _)) = &self.toast {
             widgets::toast(out, &t, f, text, self.held_below());
         }
@@ -508,6 +537,7 @@ impl App {
         let screen = self.screen();
         let rise = self.field_rise();
         let (scroll, offset, pressing) = (view.scroll, view.offset, view.pressing);
+        let mut touched: Vec<(u32, u32)> = Vec::new();
         // The light goes over its control, in the part of the screen the
         // control is drawn in, under whatever is laid over that part.
         let shine = |out: &mut Canvas, part: Group| {
@@ -534,8 +564,12 @@ impl App {
             // author and wordmark keep their fade over the picture itself.
             let wallpaper = self.state.wallpaper.as_ref();
             if wallpaper.is_some() {
-                out.overlay_rows(&frame.canvas, offset as i32, offset as i32 + out.h as i32, 0);
+                touched.extend(out.overlay_rows(&frame.canvas, offset as i32, offset as i32 + out.h as i32, 0));
+                if self.row_press.is_some() || self.row_art.is_some() {
+                    touched.push((0, out.h));
+                }
                 press_row(out);
+                touched.push((m.dp(120.0).floor() as u32, m.dp(410.0).ceil().min(out.h as f32) as u32));
             } else {
                 // The field fills the screen and fades as the page scrolls;
                 // the cards scroll over it. The version and the author's line
@@ -574,7 +608,7 @@ impl App {
             if first < last {
                 let from = offset as i32 + first as i32;
                 if wallpaper_on {
-                    out.overlay_rows(&frame.canvas, from, from + (last - first) as i32, first as i32);
+                    touched.extend(out.overlay_rows(&frame.canvas, from, from + (last - first) as i32, first as i32));
                 } else {
                     out.put_rows(&frame.canvas, from, from + (last - first) as i32, first as i32);
                 }
@@ -606,7 +640,7 @@ impl App {
                         }
                     };
                     if wallpaper_on {
-                        out.overlay_rows(&self.drawn[k].1, 0, self.drawn[k].1.h as i32, (rows.edges[i] - offset) as i32);
+                        touched.extend(out.overlay_rows(&self.drawn[k].1, 0, self.drawn[k].1.h as i32, (rows.edges[i] - offset) as i32));
                     } else {
                         out.put(&self.drawn[k].1, (rows.edges[i] - offset) as i32);
                     }
@@ -615,10 +649,19 @@ impl App {
                 // Off a long list, its rows' canvases are not kept.
                 self.spare.clear();
             }
+            if self.row_press.is_some() || self.row_art.is_some() {
+                touched.push((0, out.h));
+            }
             press_row(out);
             if let Some(keyboard) = &frame.keyboard {
                 out.put(keyboard, (out.h - keyboard.h) as i32);
+                touched.push((out.h - keyboard.h, out.h));
             }
+            if let Some(fold) = &frame.fold {
+                let top = (fold.bar.y - offset).max(0.0);
+                touched.push((top.floor() as u32, (top + fold.bar.h).ceil().min(out.h as f32) as u32));
+            }
+            touched.push((0, m.dp(250.0).ceil().min(out.h as f32) as u32));
             if let Some(fold) = &frame.fold {
                 let (_, words) = self.search_words.as_ref().expect("a folding search bar's words are made with its page");
                 fold.draw(out, t, words, offset);
@@ -654,7 +697,7 @@ impl App {
         }
         if let Some((p, top)) = strip {
             if self.state.wallpaper.is_some() {
-                out.overlay_rows(&p.canvas, 0, p.canvas.h as i32, top.round() as i32);
+                touched.extend(out.overlay_rows(&p.canvas, 0, p.canvas.h as i32, top.round() as i32));
             } else {
                 out.put(&p.canvas, top.round() as i32);
             }
@@ -662,6 +705,7 @@ impl App {
         }
         if let Some(d) = &frame.dock {
             out.put(&d.canvas, (out.h - d.canvas.h) as i32);
+            touched.push((out.h - d.canvas.h, out.h));
             shine(out, Group::Dock);
         }
         if frame.back {
@@ -710,12 +754,21 @@ impl App {
         if let Some(caret) = frame.caret.as_ref().filter(|_| view.caret) {
             let down = if frame.dialog.is_some() { 0 } else { offset as i32 };
             out.lay(&caret.art, caret.x, caret.y - down, 1.0);
+            let cy = caret.y - down as f32;
+            touched.push(((cy - m.dp(50.0)).max(0.0) as u32, (cy + m.dp(50.0)).max(0.0).min(out.h as f32) as u32));
+        }
+        if frame.dialog.is_some() || menu_open(frame) {
+            touched.push((0, out.h));
+        }
+        if view.light.is_some() {
+            touched.push((0, out.h));
         }
         // A list open from a round button lies over all of it.
         if let Some(menu) = &frame.menu {
             out.lay(&menu.canvas, menu.at.0, menu.at.1, 1.0);
             shine(out, Group::Menu);
         }
+        self.wallpaper_cur.extend(touched);
     }
 
     /// Where a page sliding in over the page left, or the page left
@@ -824,6 +877,7 @@ impl App {
         if let Some((text, _)) = &self.toast {
             widgets::toast(out, &t, f, text, self.held_below());
         }
+        self.mark_all_rows(out.h);
     }
 
     /// Put the page back where it rests, for a page just opened or returned
@@ -878,6 +932,7 @@ impl App {
 
     fn paint_fixed_wallpaper(&mut self, out: &mut Canvas) {
         self.update_wallpaper_blur();
+        self.wallpaper_cur.clear();
         let (overlay, blur) = {
             let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
             (prefs.overlay, prefs.blur)
@@ -885,13 +940,26 @@ impl App {
         let bg = self.theme().pal.bg;
         let dark = self.state.dark;
         let key = {
-            let Some(original) = self.state.wallpaper.as_ref() else { return };
+            let Some(original) = self.state.wallpaper.as_ref() else {
+                self.wallpaper_rows.clear();
+                return;
+            };
             let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == blur).map_or(original, |(_, image)| image);
             (out.w, out.h, bg, dark, overlay, blur, image.fingerprint())
         };
-        if self.wallpaper_base.as_ref().is_some_and(|(held, _)| *held == key) {
+        let stride = out.w as usize * 4;
+        if self.wallpaper_base.as_ref().is_some_and(|(held, _)| *held == key) && !self.wallpaper_force {
             let base = &self.wallpaper_base.as_ref().unwrap().1;
-            out.data.copy_from_slice(&base.data);
+            let rows = std::mem::take(&mut self.wallpaper_rows);
+            for (a, b) in rows {
+                let a = a.min(out.h);
+                let b = b.min(out.h);
+                if a < b {
+                    let from = a as usize * stride;
+                    let to = b as usize * stride;
+                    out.data[from..to].copy_from_slice(&base.data[from..to]);
+                }
+            }
             return;
         }
         let original = self.state.wallpaper.as_ref().unwrap();
@@ -900,7 +968,25 @@ impl App {
         image.paint_page(&mut base, bg, overlay, out.h);
         out.data.copy_from_slice(&base.data);
         self.wallpaper_base = Some((key, base));
+        self.wallpaper_rows.clear();
+        self.wallpaper_force = false;
     }
+
+    /// Note that the current frame drew page content over screen rows
+    /// `from..to`, which the next frame restores from the wallpaper base.
+    fn mark_screen_rows(&mut self, h: u32, from: u32, to: u32) {
+        if self.state.wallpaper.is_some() {
+            let (a, b) = (from.min(h), to.min(h));
+            if a < b {
+                self.wallpaper_cur.push((a, b));
+            }
+        }
+    }
+
+    fn mark_all_rows(&mut self, h: u32) {
+        self.mark_screen_rows(h, 0, h);
+    }
+
 
     pub fn screenshot_saved(&mut self, saved: Result<Shot, String>, now: u64) {
         let l = self.state.lang;

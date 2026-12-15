@@ -1748,6 +1748,14 @@ pub struct App {
     /// The wallpaper painted for this screen, theme, overlay and blur,
     /// kept between frames so only the first frame of a change pays for it.
     wallpaper_base: Option<(WallpaperBaseKey, Canvas)>,
+    /// Screen rows the last frame drew page content on, restored from
+    /// the wallpaper base before the next frame, and those the current
+    /// frame is marking.
+    wallpaper_rows: Vec<(u32, u32)>,
+    wallpaper_cur: Vec<(u32, u32)>,
+    /// Force the next frame to copy the whole wallpaper base, as after
+    /// the panel went dark or a transition filled the screen.
+    wallpaper_force: bool,
     /// A page sliding in over the page left, or off over the page gone
     /// back to.
     turn: Option<Turn>,
@@ -1844,6 +1852,9 @@ impl App {
             row_art: None,
             shown: None,
             wallpaper_base: None,
+            wallpaper_rows: Vec::new(),
+            wallpaper_cur: Vec::new(),
+            wallpaper_force: true,
             turn: None,
             layer: None,
             stale: Vec::new(),
@@ -1963,6 +1974,13 @@ impl App {
     /// Whether the panel needs a new frame since the last call.
     pub fn take_dirty(&mut self) -> bool {
         std::mem::take(&mut self.dirty)
+    }
+
+    /// The screen buffer was cleared or hidden outside the pages: the next
+    /// frame rebuilds its whole wallpaper base.
+    pub fn invalidate_screen_base(&mut self) {
+        self.wallpaper_force = true;
+        self.wallpaper_rows.clear();
     }
 
     /// When time next has to pass through [`App::tick`]: at once while
