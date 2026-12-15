@@ -3748,7 +3748,7 @@ pub fn firmware_servers(cx: &Ctx) -> Frame {
     rows.extend(list_rows);
     actions.push(Action::FirmwareMirror(""));
     for host in skyward_net::firmware::MIRRORS {
-        actions.push(Action::FirmwareMirror(*host));
+        actions.push(Action::FirmwareMirror(host));
     }
     let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &rows);
     out.extend(hits(&list.rows, &actions));
