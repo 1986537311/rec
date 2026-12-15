@@ -2066,6 +2066,9 @@ pub fn search(cx: &Ctx) -> Frame {
             Hit { rect, action: Action::Type(cap) }
         })
         .collect();
+    // The page's own hits keep the keys too, so a finger held on one is
+    // drawn as held; the fixed list above answers them at screen places.
+    out.extend(keyboard_hits.iter().copied());
     if let Some(rect) = field.clear {
         out.push(Hit { rect, action: Action::ClearSearch });
     }
@@ -5203,6 +5206,7 @@ pub fn file_search(cx: &Ctx) -> Frame {
             }
         })
         .collect();
+    out.extend(keyboard_hits.iter().copied());
     Frame {
         header: false,
         rows,
