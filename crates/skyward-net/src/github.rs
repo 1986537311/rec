@@ -78,10 +78,16 @@ pub fn newest(answer: &str, codename: &str, running: &str) -> Result<Newest> {
     let version = tag.strip_prefix('v').with_context(|| format!("the newest release is tagged {tag}, which is not v and a version"))?;
     let newest = semver::Version::parse(version).with_context(|| format!("the newest release is tagged {tag}"))?;
     let this = semver::Version::parse(running).with_context(|| format!("this build's version is {running}"))?;
-    // Each zip is named skyward-, the tag, the phone's codename, and the
-    // stock build the image is made on.
-    let start = format!("skyward-{tag}-{codename}-");
-    let build = match release.assets.into_iter().find(|a| a.name.starts_with(&start) && a.name.ends_with(".zip")) {
+    // Each zip is named skyward-, the tag, the phone's model, its codename,
+    // and the stock build the image is made on; older releases name the
+    // codename straight after the tag.
+    let start = format!("skyward-{tag}-");
+    let build = match release.assets.into_iter().find(|a| {
+        a.name
+            .strip_prefix(&start)
+            .and_then(|rest| rest.strip_suffix(".zip"))
+            .is_some_and(|rest| rest.split('-').any(|part| part == codename))
+    }) {
         None => None,
         Some(a) => {
             let sha256 = a.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).with_context(|| format!("GitHub gives no SHA-256 of {}", a.name))?;
