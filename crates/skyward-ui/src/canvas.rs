@@ -629,7 +629,7 @@ impl Canvas {
             for x in 0..w {
                 let k = (y as usize * self.w as usize + x as usize) * 4;
                 let base: [u8; 4] = self.data[k..k + 4].try_into().unwrap();
-                let behind_px = if (x + shift) < w { Some(behind.data[k + shift as usize * 4..k + shift as usize * 4 + 4].try_into().unwrap()) } else { None };
+                let behind_px: Option<[u8; 4]> = if (x + shift) < w { Some(behind.data[k + shift as usize * 4..k + shift as usize * 4 + 4].try_into().unwrap()) } else { None };
                 let under = |dst: &mut [u8; 4]| {
                     *dst = base;
                     if let Some(p) = behind_px {
