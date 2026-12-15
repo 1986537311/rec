@@ -2034,7 +2034,7 @@ pub fn search(cx: &Ctx) -> Frame {
     // Under the button that clears it, which is pushed after.
     out.push(Hit { rect: field.text.rect, action: Action::Caret });
     let top = field.field.y + field.field.h + m.dp(12.0);
-    let mut bottom = top;
+    let bottom;
     if s.search.trim().is_empty() {
         bottom = widgets::footnote(&mut c, t, f, top, l.pick(texts::search::HOW));
     } else {
