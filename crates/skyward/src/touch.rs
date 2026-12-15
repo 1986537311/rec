@@ -74,10 +74,10 @@ impl Gesture {
 
 impl Drop for Gesture {
     fn drop(&mut self) {
-        if self.applied != self.original {
-            if let Err(error) = self.command(0, DOUBLE_TAP, i32::from(self.original)) {
-                let _ = skyward_sys::kmsg(&format!("restore native double tap: {error:#}"));
-            }
+        if self.applied != self.original
+            && let Err(error) = self.command(0, DOUBLE_TAP, i32::from(self.original))
+        {
+            let _ = skyward_sys::kmsg(&format!("restore native double tap: {error:#}"));
         }
     }
 }

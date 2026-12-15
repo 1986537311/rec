@@ -1578,7 +1578,7 @@ impl<'a> Pages<'a> {
         };
         let mut app = App::new(first, w, h, cfg.display.density as f32 / 160.0);
         app.set_screen_corners(cfg.display.corner_radius as f32);
-        let mut gesture = match cfg.touch.xiaomi_double_tap.as_ref().map(touch::Gesture::open).transpose() {
+        let gesture = match cfg.touch.xiaomi_double_tap.as_ref().map(touch::Gesture::open).transpose() {
             Ok(gesture) => gesture,
             Err(error) => {
                 skyward_sys::kmsg(&format!("native double tap unavailable: {error:#}"))?;
