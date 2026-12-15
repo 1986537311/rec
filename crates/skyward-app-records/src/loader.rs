@@ -19,20 +19,28 @@ pub fn load(path: &Path) -> Result<Vec<Package>> {
 pub fn installed(data_unlocked: bool) -> Result<Vec<Package>> {
     ensure!(data_unlocked, "unlock data before listing applications");
     let mut records = load(Path::new("/data/system/packages.xml"))?;
-    for record in &mut records {
-        let path = Path::new(&record.code_path);
-        let apk = if path.is_dir() { path.join("base.apk") } else { path.to_path_buf() };
-        // A missing, oversized or unparseable APK never hides its package record.
-        let bounded = std::fs::metadata(&apk).is_ok_and(|m| m.is_file() && m.len() <= 256 * 1024 * 1024);
-        if bounded
-            && let Ok(info) = apk_info::Apk::new(&apk)
-            && info.get_package_name().as_deref() == Some(record.name.as_str())
-        {
-            record.label = info.get_application_label().filter(|name| {
-                !name.trim().is_empty() && name.len() <= 512 && !name.starts_with('@') && !name.chars().any(char::is_control)
+    let workers = std::thread::available_parallelism().map_or(4, |n| n.get().min(8)).min(records.len().max(1));
+    let chunk = records.len().div_ceil(workers).max(1);
+    std::thread::scope(|scope| {
+        for part in records.chunks_mut(chunk) {
+            scope.spawn(move || {
+                for record in part {
+                    let path = Path::new(&record.code_path);
+                    let apk = if path.is_dir() { path.join("base.apk") } else { path.to_path_buf() };
+                    // A missing, oversized or unparseable APK never hides its package record.
+                    let bounded = std::fs::metadata(&apk).is_ok_and(|m| m.is_file() && m.len() <= 256 * 1024 * 1024);
+                    if bounded
+                        && let Ok(info) = apk_info::Apk::new(&apk)
+                        && info.get_package_name().as_deref() == Some(record.name.as_str())
+                    {
+                        record.label = info.get_application_label().filter(|name| {
+                            !name.trim().is_empty() && name.len() <= 512 && !name.starts_with('@') && !name.chars().any(char::is_control)
+                        });
+                    }
+                }
             });
         }
-    }
+    });
     Ok(records)
 }
 

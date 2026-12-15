@@ -67,6 +67,8 @@ pub struct State {
     pub wallpaper_thumbnails: Vec<(usize, Option<Wallpaper>)>,
     /// The file manager is open to choose a wallpaper directory.
     pub choosing_wallpaper_directory: bool,
+    /// Whether the runtime is still reading the installed applications.
+    pub applications_loading: bool,
     /// The installed applications as the runtime read the package records,
     /// or why it could not.
     pub applications: Result<Vec<skyward_app_records::Package>, String>,
@@ -422,6 +424,7 @@ impl Default for State {
             wallpaper_page: 0,
             wallpaper_thumbnails: Vec::new(),
             choosing_wallpaper_directory: false,
+            applications_loading: false,
             applications: Ok(Vec::new()),
             selected_application: 0,
             asking_remove_application: false,

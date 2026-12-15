@@ -478,7 +478,10 @@ impl App {
                 std::iter::once(self.find_backups()).chain(systems).chain(std::iter::once(measure)).collect()
             }
             Screen::Logs => vec![Effect::ReadLogSources],
-            Screen::Applications => vec![Effect::ReadApplications],
+            Screen::Applications => {
+                self.state.applications_loading = true;
+                vec![Effect::ReadApplications]
+            }
             Screen::Firmware => {
                 self.state.firmware = if self.state.online() {
                     FirmwareListing::Loading

@@ -2584,7 +2584,7 @@ pub fn wallpaper_appearance(cx: &Ctx) -> Frame {
         &mut c,
         t,
         f,
-        y,
+        y + t.m.card_gap,
         &[
             Row::new(l.pick(texts::appearance::RESTORE_DEFAULT)),
             Row::new(l.pick(texts::appearance::CHOOSE_DIRECTORY)),
@@ -2626,7 +2626,7 @@ pub fn wallpaper_gallery(cx: &Ctx) -> Frame {
             for (offset, path) in gallery.page(s.wallpaper_page, 24).iter().enumerate() {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
                 let index = s.wallpaper_page * 24 + offset;
-                let rows = widgets::list(&mut c, t, f, y, &[Row::new(&name).icon(BLUE, Icon::Folder)]);
+                let rows = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(&name).icon(BLUE, Icon::Folder)]);
                 if let Some((_, Some(image))) = s.wallpaper_thumbnails.iter().find(|(held, _)| *held == index) {
                     let rect = rows.rows[0];
                     let edge = t.m.dp(28.0).min(rect.h).max(1.0) as u32;
@@ -2639,7 +2639,7 @@ pub fn wallpaper_gallery(cx: &Ctx) -> Frame {
                 &mut c,
                 t,
                 f,
-                y,
+                y + t.m.card_gap,
                 &[Row::new(l.pick(texts::appearance::PREVIOUS_PAGE)), Row::new(l.pick(texts::appearance::NEXT_PAGE))],
             );
             out.extend(hits(&controls.rows, &[Action::WallpaperPage(false), Action::WallpaperPage(true)]));
@@ -4763,6 +4763,16 @@ pub fn applications(cx: &Ctx) -> Frame {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
     let mut c = long_page(cx);
     let top = t.m.content_top;
+    if s.applications_loading {
+        let list = widgets::list(
+            &mut c,
+            t,
+            f,
+            top,
+            &[Row::new(l.among("正在读取应用列表…", "正在讀取應用程式列表…", "Reading applications…")).trail(Trail::None)],
+        );
+        return Frame::new(t, fit(c, t, list.bottom), Vec::new(), l.pick(texts::app_management::TITLE), top);
+    }
     let entries = match &s.applications {
         Ok(entries) => entries,
         Err(why) => {
@@ -4807,7 +4817,7 @@ pub fn applications(cx: &Ctx) -> Frame {
         &mut c,
         t,
         f,
-        y,
+        y + t.m.card_gap,
         &[
             Row::new(l.pick(texts::app_management::PREVIOUS_PAGE)),
             Row::new(l.pick(texts::app_management::NEXT_PAGE)),

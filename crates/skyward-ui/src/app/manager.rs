@@ -547,6 +547,7 @@ impl App {
             }
         }
         self.state.applications = rows;
+        self.state.applications_loading = false;
         self.refresh();
     }
 

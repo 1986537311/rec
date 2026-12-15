@@ -1429,6 +1429,9 @@ struct Pages<'a> {
     /// Browsing the package site, and downloading a package from it.
     pkg_lister: Option<packages::Worker>,
     pkg_loader: Option<packages::Worker>,
+    /// Reading the installed applications or removing their files off the
+    /// drawing thread.
+    apps_worker: Option<apps::Worker>,
     /// Writing KernelSU into the current slot.
     root_worker: Option<root::Worker>,
     /// Writing Magisk into the current slot.
@@ -1729,6 +1732,7 @@ impl<'a> Pages<'a> {
             skyward_updater: None,
             pkg_lister: None,
             pkg_loader: None,
+            apps_worker: None,
             root_worker: None,
             magisk_worker: None,
             modules_worker: None,
@@ -1979,6 +1983,7 @@ impl<'a> Pages<'a> {
         self.updates_told(now)?;
         self.skyward_told(now)?;
         self.packages_told(now)?;
+        self.apps_told(now)?;
         self.root_told(now)?;
         self.magisk_told(now)?;
         self.modules_told(now);
@@ -2192,6 +2197,9 @@ impl<'a> Pages<'a> {
         if let Some(p) = &self.pkg_loader {
             fds.push(p.fd());
         }
+        if let Some(a) = &self.apps_worker {
+            fds.push(a.fd());
+        }
         if let Some(r) = &self.root_worker {
             fds.push(r.fd());
         }
@@ -2230,6 +2238,7 @@ impl<'a> Pages<'a> {
             || self.root_worker.is_some()
             || self.magisk_worker.is_some()
             || self.modules_worker.is_some()
+            || self.apps_worker.is_some()
             || systems_busy;
         let joining = self.app.state.wlan.as_ref().and_then(|w| w.joined.as_ref()).is_some_and(|j| matches!(j.stage, Joining::Joining | Joining::Addressing));
         let running = match &self.shell {
@@ -3034,6 +3043,33 @@ impl Pages<'_> {
         Ok(())
     }
 
+    /// What reading the installed applications, or removing their files,
+    /// told.
+    fn apps_told(&mut self, now: u64) -> Result<()> {
+        let told = self.apps_worker.as_ref().map(apps::Worker::events).unwrap_or_default();
+        let mut finished = false;
+        for event in told {
+            match event {
+                apps::Event::Listed(answer) => {
+                    self.app.set_applications(answer);
+                    finished = true;
+                }
+                apps::Event::Removed { said, listed } => {
+                    match said {
+                        Ok(message) => self.app.report(&message, now),
+                        Err(message) => self.app.report(&message, now),
+                    }
+                    self.app.set_applications(listed);
+                    finished = true;
+                }
+            }
+        }
+        if finished {
+            self.apps_worker = None;
+        }
+        Ok(())
+    }
+
     /// What browsing the package site, and downloading a package from
     /// it, told.
     fn packages_told(&mut self, now: u64) -> Result<()> {
@@ -3715,17 +3751,12 @@ impl Pages<'_> {
                 return Ok(vec![Effect::ReadWallpaperThumbnails]);
             }
             Effect::ReadApplications => {
-                let records = skyward_app_records::loader::installed(self.app.state.data.storage_open()).map_err(|e| format!("{e:#}"));
-                self.app.set_applications(records);
+                let unlocked = self.app.state.data.storage_open();
+                self.apps_worker = Some(apps::Worker::start(apps::Task::List { unlocked })?);
             }
             Effect::RemoveApplication(name, path) => {
-                let result = skyward_app_records::quarantine::force_remove(&name, &path);
-                match result {
-                    Ok(()) => self.app.report("Installation files removed; this is not a normal uninstall, and Android handles app state after reboot", now),
-                    Err(e) => self.app.report(&format!("{e:#}"), now),
-                }
-                let records = skyward_app_records::loader::installed(self.app.state.data.storage_open()).map_err(|e| format!("{e:#}"));
-                self.app.set_applications(records);
+                let unlocked = self.app.state.data.storage_open();
+                self.apps_worker = Some(apps::Worker::start(apps::Task::Remove { name, path, unlocked })?);
             }
             Effect::ReadPlace(place, folder) => list_place(&mut self.app, place, folder)?,
             Effect::ReadKoPlace(place, folder) => list_ko_place(&mut self.app, place, folder)?,
