@@ -161,7 +161,7 @@ impl Settings {
             time_zone: TIME_ZONES[state.time_zone].tz.to_string(),
             system_time_zone: state.system_zone.as_ref().map(|zone| zone.name.clone()),
             vibrate: state.vibrate,
-            double_tap: Some(state.double_tap),
+            double_tap: state.double_taps.then_some(state.double_tap),
             vibration: state.vibration,
             file_transfer: state.file_transfer,
             file_serve: state.file_serve,
