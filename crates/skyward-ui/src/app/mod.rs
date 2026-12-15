@@ -1548,6 +1548,10 @@ fn keyboard_strip(t: &Theme, frame: &Frame) -> (Canvas, i32) {
 /// for.
 type Titles = ((Cow<'static, str>, bool, usize), Blurs, Blurs);
 
+/// The screen, theme and wallpaper settings a cached wallpaper base was
+/// painted for, and the picture it came from.
+type WallpaperBaseKey = (u32, u32, Rgba, bool, u8, u8, usize);
+
 pub struct App {
     pub state: State,
     /// The pages open, the one shown last: each with how far it is
@@ -1703,7 +1707,7 @@ pub struct App {
     shown: Option<View>,
     /// The wallpaper painted for this screen, theme, overlay and blur,
     /// kept between frames so only the first frame of a change pays for it.
-    wallpaper_base: Option<((u32, u32, Rgba, bool, u8, u8, usize), Canvas)>,
+    wallpaper_base: Option<(WallpaperBaseKey, Canvas)>,
     /// A page sliding in over the page left, or off over the page gone
     /// back to.
     turn: Option<Turn>,

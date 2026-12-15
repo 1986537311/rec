@@ -813,20 +813,20 @@ mod tests {
     fn the_path_goes_up_by_its_capsules_and_shows_its_end_when_long() {
         let f = crate::font::bundled();
         let t = Theme::light(1440, 3200, 3.5);
-        let path = strip(&t, &f, "根目录", "/system/bin", 0);
+        let path = strip(&t, &f, "根目录", "/system/bin", 0, false);
         let ups: Vec<Action> = path.hits.iter().map(|h| h.action).collect();
         assert_eq!(
             ups,
             [Action::OpenAncestor(0), Action::OpenAncestor(1), Action::Open(Screen::Places)],
             "the root and system go up; bin opens the places"
         );
-        let place = strip(&t, &f, "内部存储", "Download", 0);
+        let place = strip(&t, &f, "内部存储", "Download", 0, false);
         assert_eq!(
             place.hits.iter().map(|h| h.action).collect::<Vec<_>>(),
             [Action::OpenAncestor(0), Action::Open(Screen::Places)],
             "a place's top goes up, and the place opens the places"
         );
-        let deep = strip(&t, &f, "根目录", "/data/media/0/Android/data/com.example.something.long/files/cache/images", 0);
+        let deep = strip(&t, &f, "根目录", "/data/media/0/Android/data/com.example.something.long/files/cache/images", 0, false);
         let last = deep.hits.last().expect("the capsules before the folder shown");
         assert!(last.rect.x + last.rect.w < t.m.w as f32, "the end shows");
         assert!(deep.hits[0].rect.x < 0.0, "the start runs off the left edge");
