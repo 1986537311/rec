@@ -138,6 +138,7 @@ fn kept(n: usize) -> Vec<u8> {
 /// destination pixels with NEON, matching the scalar rounded 255ths mix.
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "neon")]
+#[allow(unsafe_op_in_unsafe_fn)]
 unsafe fn blend_span_neon(dst: &mut [u8], src: &[u8], a: u8) {
     use std::arch::aarch64::*;
     let av = vdupq_n_u16(a as u16);
@@ -169,6 +170,7 @@ unsafe fn blend_span_neon(dst: &mut [u8], src: &[u8], a: u8) {
 /// with NEON, matching the scalar darken and rounded 255ths mix.
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "neon")]
+#[allow(unsafe_op_in_unsafe_fn)]
 unsafe fn dim_blend_span_neon(dst: &mut [u8], src: &[u8], keep: u32, a: u8) {
     use std::arch::aarch64::*;
     let kv = vdupq_n_u16(keep as u16);
