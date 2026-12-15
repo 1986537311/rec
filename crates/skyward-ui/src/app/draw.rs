@@ -4,10 +4,6 @@
 
 use super::*;
 
-fn menu_open(frame: &Frame) -> bool {
-    frame.menu.is_some()
-}
-
 impl App {
     /// What the status bar shows, its clock reading `clock`: the battery,
     /// the network joined, the data partition's lock, the slot the system
@@ -754,10 +750,10 @@ impl App {
         if let Some(caret) = frame.caret.as_ref().filter(|_| view.caret) {
             let down = if frame.dialog.is_some() { 0 } else { offset as i32 };
             out.lay(&caret.art, caret.x, caret.y - down, 1.0);
-            let cy = caret.y - down as f32;
+            let cy = caret.y as f32 - down as f32;
             touched.push(((cy - m.dp(50.0)).max(0.0) as u32, (cy + m.dp(50.0)).max(0.0).min(out.h as f32) as u32));
         }
-        if frame.dialog.is_some() || menu_open(frame) {
+        if frame.dialog.is_some() || frame.menu.is_some() {
             touched.push((0, out.h));
         }
         if view.light.is_some() {
