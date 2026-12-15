@@ -24,7 +24,12 @@ load = ["focaltech_touch_3685g_1"]
 # That is known of the 17 Ultra's Synaptics controller; whether FocalTech's
 # answers the same switch is not yet tried.
 [touch]
+double_tap = true
 writes = [{ path = "/sys/class/touch/touch_dev/enable_touch_raw", value = "0" }]
+
+[touch.xiaomi_double_tap]
+path = "/dev/xiaomi-touch"
+touch_id = 0
 
 # The firmware of the WLAN chip is on the modem partition, which the phone
 # mounts at /vendor/firmware_mnt and its own recovery leaves unmounted.

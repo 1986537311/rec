@@ -29,7 +29,12 @@ load = ["synaptics_tcm2"]
 # positions itself, and has it do so again each time it wakes the
 # controller.
 [touch]
+double_tap = true
 writes = [{ path = "/sys/class/touch/touch_dev/enable_touch_raw", value = "0" }]
+
+[touch.xiaomi_double_tap]
+path = "/dev/xiaomi-touch"
+touch_id = 0
 
 # The firmware of the WLAN chip, and the apps the secure world loads for the
 # secure element's service, are on the modem partition, which the phone

@@ -46,6 +46,10 @@ impl Gesture {
         ensure!(gesture.command(1, 17, 0)? == 0, "native double tap is blocked by non-UI touch mode");
         gesture.original = value != 0;
         gesture.applied = gesture.original;
+        let _ = skyward_sys::kmsg(&format!(
+            "native double tap available at {} touch_id {}, initial mode {value}",
+            cfg.path, cfg.touch_id
+        ));
         Ok(gesture)
     }
 

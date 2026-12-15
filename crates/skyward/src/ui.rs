@@ -1354,6 +1354,8 @@ struct Pages<'a> {
     started: Instant,
     /// Whether the wait for a touch panel to come up is over.
     touch_known: bool,
+    /// The double-tap switch as last logged, so changes are easy to find.
+    double_tap_on: bool,
     /// adbd and fastbootd ask over it to go over to fastboot and back.
     control: Option<Control>,
     /// The vibration motor and the backlight, where each opened.
@@ -1587,6 +1589,9 @@ impl<'a> Pages<'a> {
         };
         app.state.double_taps = gesture.is_some() || cfg.touch.double_tap;
         app.state.double_tap = app.state.double_taps && cfg.touch.double_tap;
+        if gesture.is_none() && cfg.touch.double_tap {
+            let _ = skyward_sys::kmsg("native double tap unavailable; coordinate double tap fallback is active");
+        }
         // The settings kept from the starts before, read before the port came
         // up, are back before the first frame, and before file transfer
         // starts with its switch and the time zone. The pages speak the
@@ -1606,6 +1611,12 @@ impl<'a> Pages<'a> {
             }
         };
         app.take_settings(kept.held(), named);
+        skyward_sys::kmsg(&format!(
+            "double tap: capability={} enabled={} native={}",
+            app.state.double_taps,
+            app.state.double_tap,
+            gesture.is_some()
+        ))?;
         match crate::wallpaper_store::load((w, h)) {
             Ok(image) => app.state.wallpaper = image,
             Err(e) => skyward_sys::kmsg(&format!("the wallpaper was not read: {e:#}"))?,
@@ -1715,6 +1726,7 @@ impl<'a> Pages<'a> {
         // Kept only where a lock was kept before: keeping it is chosen at the
         // decrypt page, with the risk of it said first, not taken for granted.
         app.state.remember = remembered.is_some();
+        let app_double_tap_on = app.state.double_tap;
         Ok(Pages {
             cfg,
             programs,
@@ -1729,6 +1741,7 @@ impl<'a> Pages<'a> {
             gesture,
             started,
             touch_known: false,
+            double_tap_on: app_double_tap_on,
             control,
             haptics,
             backlight,
@@ -1989,6 +2002,10 @@ impl<'a> Pages<'a> {
         }
         self.tick(now)?;
         let double_tap = self.app.state.double_tap;
+        if double_tap != self.double_tap_on {
+            self.double_tap_on = double_tap;
+            let _ = skyward_sys::kmsg(&format!("double tap enabled={double_tap} native={}", self.gesture.is_some()));
+        }
         if let Some(error) = self.gesture.as_mut().and_then(|native| native.set(double_tap).err()) {
             skyward_sys::kmsg(&format!("native double tap failed: {error:#}"))?;
             self.gesture = None;
@@ -3566,14 +3583,22 @@ impl Pages<'_> {
                     // A finger lands on the page as it now stands: one that
                     // what came in before it changed is drawn first, so the
                     // finger finds the control under it.
-                    if self.app.display_on() && matches!(t, Touch::Down(..)) {
+                    let was_on = self.app.display_on();
+                    if was_on && matches!(t, Touch::Down(..)) {
                         self.app.frame(&self.fonts, &self.info);
                     }
-                    self.app.touch(t, &self.fonts, at)
+                    let effects = self.app.touch(t, &self.fonts, at);
+                    if !was_on && self.app.display_on() {
+                        let _ = skyward_sys::kmsg("double tap: woke by coordinates");
+                    }
+                    effects
                 }
                 Incoming::Input(Event::Key(k, true)) => self.app.key(k, now),
                 Incoming::Input(Event::Key(k, false)) => self.app.key_up(k, now),
-                Incoming::Input(Event::Wake) => self.app.gesture_wake(now),
+                Incoming::Input(Event::Wake) => {
+                    let _ = skyward_sys::kmsg("double tap: native KEY_WAKEUP received");
+                    self.app.gesture_wake(now)
+                }
             };
             self.carry_out(effects, now)?;
         }

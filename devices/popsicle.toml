@@ -26,7 +26,12 @@ load = ["synaptics_tcm2", "goodix_core"]
 # That is known of the Synaptics controller; whether Goodix's answers the
 # same switch is not yet tried.
 [touch]
+double_tap = true
 writes = [{ path = "/sys/class/touch/touch_dev/enable_touch_raw", value = "0" }]
+
+[touch.xiaomi_double_tap]
+path = "/dev/xiaomi-touch"
+touch_id = 0
 
 # The firmware of the WLAN chip is on the modem partition, which the phone
 # mounts at /vendor/firmware_mnt and its own recovery leaves unmounted.
