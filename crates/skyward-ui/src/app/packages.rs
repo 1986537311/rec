@@ -23,7 +23,7 @@ impl App {
             Ok(entries) => PkgListing::Ready(entries),
             Err(why) => PkgListing::Failed(why),
         };
-        if matches!(self.screen(), Screen::Packages | Screen::Firmware) {
+        if matches!(self.screen(), Screen::Packages | Screen::Firmware | Screen::FirmwareDetail) {
             self.refresh();
         }
     }
@@ -34,7 +34,7 @@ impl App {
         let job = self.state.pkg_job.as_mut().expect("only a download under way moves on");
         job.progress = Some(progress);
         job.rate = rate;
-        if matches!(self.screen(), Screen::Packages | Screen::Firmware) {
+        if matches!(self.screen(), Screen::Packages | Screen::Firmware | Screen::FirmwareDetail) {
             self.refresh();
         }
     }

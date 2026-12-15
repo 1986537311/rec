@@ -2884,6 +2884,17 @@ impl Pages<'_> {
             self.scanned_at = Instant::now();
             wlan_worker(&self.wlan)?.send(wlan::Command::Scan);
         }
+        // The official packages page opened before a network was joined
+        // asks for this phone's list as soon as one reaches the internet.
+        if self.app.screen() == Screen::Firmware
+            && self.app.state.online()
+            && self.app.state.firmware == skyward_ui::app::FirmwareListing::Idle
+            && self.pkg_lister.is_none()
+        {
+            self.app.state.firmware = skyward_ui::app::FirmwareListing::Loading;
+            self.app.refresh();
+            self.carry_out(vec![Effect::ListFirmware], now)?;
+        }
         Ok(())
     }
 
