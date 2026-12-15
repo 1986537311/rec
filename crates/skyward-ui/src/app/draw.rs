@@ -46,7 +46,13 @@ impl App {
                 let cx = Ctx { t: &t, f, info, state: &self.state, term: self.term.as_ref(), band: Some(band) };
                 let fresh = pages::render(screen, &cx);
                 let mut canvas = self.frame.take().expect("checked above").canvas;
-                assert_eq!(canvas.h, fresh.canvas.h, "a page drawn again in part is as tall as it was");
+                if canvas.h != fresh.canvas.h {
+                    // The page grew or shrank, as search results do as the
+                    // query changes: draw the whole page anew below.
+                    self.frame = None;
+                    self.layer = None;
+                    break;
+                }
                 canvas.replace(&fresh.canvas);
                 let mut frame = Frame { canvas, ..fresh };
                 if hide_root_back {
