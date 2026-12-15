@@ -85,16 +85,19 @@ pub struct Target {
 #[derive(Deserialize)]
 struct TargetJson {
     #[serde(default)]
-    v: String,
+    v: Option<String>,
     #[serde(default)]
-    c: String,
+    c: Option<String>,
     #[serde(default)]
-    r: String,
-    f: String,
-    s: u64,
+    r: Option<String>,
     #[serde(default)]
-    m: String,
-    u: Vec<String>,
+    f: Option<String>,
+    #[serde(default)]
+    s: Option<u64>,
+    #[serde(default)]
+    m: Option<String>,
+    #[serde(default)]
+    u: Option<Vec<String>>,
 }
 
 /// Put Xiaomi's domestic content delivery hosts ahead of the overseas
@@ -259,14 +262,24 @@ pub fn target_from_location(location: &str) -> Result<Target> {
         .context("the redirect's target is not base64")?;
     let text = String::from_utf8(bytes).context("the redirect's target is not text")?;
     let json: TargetJson = serde_json::from_str(&text).context("read the redirect's target")?;
-    let name = json.f;
+    let name = json.f.unwrap_or_default();
     ensure!(
         !name.is_empty() && !name.contains('/') && !name.contains('\\') && !name.contains("..") && name.ends_with(".zip"),
         "the package name is not a zip file name"
     );
-    ensure!(!json.u.is_empty(), "the site gives no address to download from");
-    ensure!(json.s > 0, "the package size is zero");
-    Ok(Target { name, size: json.s, md5: json.m, urls: fast_urls(json.u), version: json.v, codename: json.c, region: json.r })
+    let size = json.s.unwrap_or(0);
+    let urls = json.u.unwrap_or_default();
+    ensure!(!urls.is_empty(), "the site gives no address to download from");
+    ensure!(size > 0, "the package size is zero");
+    Ok(Target {
+        name,
+        size,
+        md5: json.m.unwrap_or_default(),
+        urls: fast_urls(urls),
+        version: json.v.unwrap_or_default(),
+        codename: json.c.unwrap_or_default(),
+        region: json.r.unwrap_or_default(),
+    })
 }
 
 /// Every recovery package the site lists for the phone named codename.
@@ -409,5 +422,11 @@ mod tests {
         assert!(target_from_location("https://dl.xmfirmwareupdater.com/").is_err());
         let bad = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(r#"{"f":"../a.zip","s":1,"u":["https://x/"]}"#);
         assert!(target_from_location(&format!("https://dl.xmfirmwareupdater.com/#{bad}")).is_err());
+        let older = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(
+            r#"{"n":"Redmi K90 Pro Max","c":"myron","v":"OS3.0.305.4.WPMCNXM","r":"China","f":"myron-ota_full-OS3.0.305.4.WPMCNXM-user-16.0-08eeab684e.zip","s":9740663499,"m":null,"u":["https://cdnorg.d.miui.com/OS3.0.305.4.WPMCNXM/a.zip"]}"#,
+        );
+        let old = target_from_location(&format!("https://dl.xmfirmwareupdater.com/#{older}.sig")).unwrap();
+        assert_eq!(old.md5, "", "an older package names no md5");
+        assert_eq!(old.size, 9740663499);
     }
 }
