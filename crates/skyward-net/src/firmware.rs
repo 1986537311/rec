@@ -63,6 +63,36 @@ struct TargetJson {
     u: Vec<String>,
 }
 
+/// Put Xiaomi's domestic content delivery hosts ahead of the overseas
+/// ones the redirect also lists, keeping the paths the redirect gave.
+fn fast_urls(urls: Vec<String>) -> Vec<String> {
+    let mut path = None;
+    for url in &urls {
+        if let Some((_, rest)) = url.split_once("://")
+            && let Some((_, tail)) = rest.split_once('/')
+            && tail.ends_with(".zip")
+        {
+            path = Some(format!("/{tail}"));
+            break;
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(path) = &path {
+        for host in ["bn.d.miui.com", "cdnorg.d.miui.com"] {
+            let candidate = format!("https://{host}{path}");
+            if !out.contains(&candidate) {
+                out.push(candidate);
+            }
+        }
+    }
+    for url in urls {
+        if !out.contains(&url) {
+            out.push(url);
+        }
+    }
+    out
+}
+
 fn ask(agent: &ureq::Agent, url: &str) -> Result<String> {
     let mut response = agent
         .get(url)
@@ -124,8 +154,17 @@ fn roms_of(root: &Value) -> Result<Vec<Rom>> {
         if !href.starts_with("/hyperos/") || (!href.contains("/stable/") && !href.contains("/beta/")) {
             continue;
         }
+        let version = text(item, "version");
+        let major = version
+            .strip_prefix("OS")
+            .and_then(|rest| rest.split('.').next())
+            .and_then(|head| head.parse::<u32>().ok())
+            .unwrap_or(0);
+        if major < 4 {
+            continue;
+        }
         let rom = Rom {
-            version: text(item, "version"),
+            version,
             codename: text(item, "codename"),
             region: text(item, "region"),
             branch: text(item, "branch"),
@@ -195,7 +234,7 @@ pub fn target_from_location(location: &str) -> Result<Target> {
     );
     ensure!(!json.u.is_empty(), "the site gives no address to download from");
     ensure!(json.s > 0, "the package size is zero");
-    Ok(Target { name, size: json.s, md5: json.m, urls: json.u, version: json.v, codename: json.c, region: json.r })
+    Ok(Target { name, size: json.s, md5: json.m, urls: fast_urls(json.u), version: json.v, codename: json.c, region: json.r })
 }
 
 /// Every recovery package the site lists for the phone named codename.
@@ -277,7 +316,9 @@ mod tests {
         assert_eq!(target.size, 10249390666);
         assert_eq!(target.version, "OS4.0.8.0.XPMCNXM");
         assert_eq!(target.codename, "myron");
-        assert_eq!(target.urls.len(), 1);
+        assert_eq!(target.urls.len(), 2);
+        assert!(target.urls[0].starts_with("https://bn.d.miui.com/OS4.0.8.0.XPMCNXM/"));
+        assert_eq!(target.urls[1], "https://cdnorg.d.miui.com/OS4.0.8.0.XPMCNXM/a.zip");
         assert!(target_from_location("https://dl.xmfirmwareupdater.com/").is_err());
         let bad = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(r#"{"f":"../a.zip","s":1,"u":["https://x/"]}"#);
         assert!(target_from_location(&format!("https://dl.xmfirmwareupdater.com/#{bad}")).is_err());

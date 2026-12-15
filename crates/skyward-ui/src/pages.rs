@@ -94,6 +94,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::WallpaperImagePreview => wallpaper_image_preview(cx),
         Screen::Applications => applications(cx),
         Screen::Firmware => firmware(cx),
+        Screen::FirmwareRegion => firmware_region(cx),
         Screen::FirmwareDetail => firmware_detail(cx),
         Screen::ApplicationDetail => application_detail(cx),
         Screen::Root => root(cx),
@@ -3643,22 +3644,28 @@ pub fn firmware(cx: &Ctx) -> Frame {
             y = list.bottom;
         }
         FirmwareListing::Ready(entries) => {
-            let subtitles: Vec<String> = entries
+            let mut regions: Vec<(String, usize, String, String)> = Vec::new();
+            for r in entries {
+                if let Some(found) = regions.iter_mut().find(|(region, ..)| *region == r.region) {
+                    found.1 += 1;
+                } else {
+                    regions.push((r.region.clone(), 1, r.version.clone(), r.date.clone()));
+                }
+            }
+            let names: Vec<String> = regions.iter().map(|(region, ..)| region_name(l, region)).collect();
+            let subtitles: Vec<String> = regions
                 .iter()
-                .map(|r| {
-                    let mut parts = vec![r.region.clone(), r.date.clone()];
-                    if !r.android.is_empty() {
-                        parts.push(format!("Android {}", r.android));
-                    }
-                    if r.branch != "stable" && !r.branch.is_empty() {
-                        parts.push(r.branch.clone());
-                    }
-                    parts.join(" · ")
+                .map(|(_, count, version, date)| {
+                    l.among(
+                        format!("{count} 个版本 · 最新 {version} · {date}"),
+                        format!("{count} 個版本 · 最新 {version} · {date}"),
+                        format!("{count} versions · latest {version} · {date}"),
+                    )
                 })
                 .collect();
-            let rows: Vec<Row<'_>> = entries.iter().zip(&subtitles).map(|(r, sub)| Row::new(&r.version).icon(GREEN, Icon::Install).subtitle(sub)).collect();
+            let rows: Vec<Row<'_>> = names.iter().zip(&subtitles).map(|(name, sub)| Row::new(name).icon(BLUE, Icon::Folder).subtitle(sub).trail(Trail::Arrow)).collect();
             let list = widgets::list(&mut c, t, f, y, &rows);
-            let acts: Vec<Action> = (0..entries.len()).map(Action::FirmwareOpen).collect();
+            let acts: Vec<Action> = regions.iter().map(|(region, ..)| Action::FirmwareRegion(region.clone())).collect();
             out.extend(hits(&list.rows, &acts));
             y = list.bottom;
         }
@@ -3666,9 +3673,9 @@ pub fn firmware(cx: &Ctx) -> Frame {
     y = firmware_job(&mut c, cx, y + t.m.card_gap, &mut out);
     if let FirmwareListing::Ready(entries) = &s.firmware {
         let note = l.among(
-            format!("列表来自 xmfirmwareupdater.com，共 {} 个版本；点选版本进入详情后再点下载，文件保存到内部存储 Download 文件夹。", entries.len()),
-            format!("列表來自 xmfirmwareupdater.com，共 {} 個版本；點選版本進入詳情後再點下載，檔案儲存到內部儲存 Download 資料夾。", entries.len()),
-            format!("Listed from xmfirmwareupdater.com, {} versions; open one and tap download, saved to Download in internal storage.", entries.len()),
+            format!("列表来自 xmfirmwareupdater.com，共 {} 个澎湃4及以上官方卡刷包；点区域查看版本列表，进入版本详情后再点下载，下载走小米国内 CDN 并保存到内部存储 Download 文件夹。", entries.len()),
+            format!("列表來自 xmfirmwareupdater.com，共 {} 個澎湃4及以上官方卡刷包；點區域查看版本列表，進入版本詳情後再點下載，下載走小米國內 CDN 並儲存到內部儲存 Download 資料夾。", entries.len()),
+            format!("Listed from xmfirmwareupdater.com, {} HyperOS 4+ official recovery packages; open a region for its versions, then a version to download via Xiaomi's domestic CDN into Download in internal storage.", entries.len()),
         );
         y = widgets::footnote(&mut c, t, f, y, &note);
     } else {
@@ -3680,6 +3687,73 @@ pub fn firmware(cx: &Ctx) -> Frame {
         y = widgets::footnote(&mut c, t, f, y, note);
     }
     Frame::new(t, fit(c, t, y), out, l.among("官方包下载", "官方包下載", "Official package download"), top)
+}
+
+/// A region's name as the pages show it, in the language chosen.
+fn region_name(l: Lang, region: &str) -> String {
+    match region {
+        "China" => l.among("中国", "中國", "China").to_string(),
+        "Global" => l.among("国际版", "國際版", "Global").to_string(),
+        "EEA" => l.among("欧洲经济区", "歐洲經濟區", "EEA").to_string(),
+        "Indonesia" => l.among("印度尼西亚", "印度尼西亞", "Indonesia").to_string(),
+        "Taiwan" => l.among("台湾", "台灣", "Taiwan").to_string(),
+        "India" => l.among("印度", "印度", "India").to_string(),
+        "Russia" => l.among("俄罗斯", "俄羅斯", "Russia").to_string(),
+        "Turkey" => l.among("土耳其", "土耳其", "Turkey").to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// One region's official recovery packages for this phone, newest first:
+/// each version opens its own page to download.
+pub fn firmware_region(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let mut out = Vec::new();
+    let region = s.firmware_region.clone().unwrap_or_default();
+    let title = region_name(l, &region);
+    let mut y = widgets::section_first(&mut c, t, f, top, &title);
+    let entries: Vec<(usize, &skyward_net::firmware::Rom)> = match &s.firmware {
+        FirmwareListing::Ready(entries) => entries.iter().enumerate().filter(|(_, r)| r.region == region).collect(),
+        _ => Vec::new(),
+    };
+    if entries.is_empty() {
+        let list = widgets::list(&mut c, t, f, y, &[Row::new(l.among("该区域暂无官方卡刷包", "該區域暫無官方卡刷包", "No official recovery packages in this region")).trail(Trail::None)]);
+        y = list.bottom;
+    } else {
+        let subtitles: Vec<String> = entries
+            .iter()
+            .map(|(_, r)| {
+                let mut parts = vec![r.date.clone()];
+                if !r.android.is_empty() {
+                    parts.push(format!("Android {}", r.android));
+                }
+                if r.branch != "stable" && !r.branch.is_empty() {
+                    parts.push(r.branch.clone());
+                }
+                parts.join(" · ")
+            })
+            .collect();
+        let names: Vec<&str> = entries.iter().map(|(_, r)| r.version.as_str()).collect();
+        let rows: Vec<Row<'_>> = names
+            .iter()
+            .zip(&subtitles)
+            .map(|(name, sub)| Row::new(*name).icon(GREEN, Icon::Install).subtitle(sub).trail(Trail::Arrow))
+            .collect();
+        let list = widgets::list(&mut c, t, f, y, &rows);
+        let acts: Vec<Action> = entries.iter().map(|(index, _)| Action::FirmwareOpen(*index)).collect();
+        out.extend(hits(&list.rows, &acts));
+        y = list.bottom;
+    }
+    y = firmware_job(&mut c, cx, y + t.m.card_gap, &mut out);
+    let note = l.among(
+        format!("{} 区域共 {} 个澎湃4及以上官方卡刷包；点版本进入详情后下载，下载走小米国内 CDN。", title, entries.len()),
+        format!("{} 區域共 {} 個澎湃4及以上官方卡刷包；點版本進入詳情後下載，下載走小米國內 CDN。", title, entries.len()),
+        format!("{} has {} HyperOS 4+ official recovery packages; open a version to download via Xiaomi's domestic CDN.", title, entries.len()),
+    );
+    y = widgets::footnote(&mut c, t, f, y, &note);
+    Frame::new(t, fit(c, t, y), out, title, top)
 }
 
 /// One version's page: what the phone and version are, the full recovery

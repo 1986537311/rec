@@ -213,6 +213,8 @@ pub enum Screen {
     /// The official recovery packages the firmware site lists for this
     /// phone, and downloading one into internal storage.
     Firmware,
+    /// One region's official recovery packages, its versions listed.
+    FirmwareRegion,
     /// One official recovery package's version page: what it holds and
     /// downloading it.
     FirmwareDetail,
@@ -617,6 +619,8 @@ pub enum Action {
     /// Read the recovery packages the firmware site lists for this phone
     /// again.
     FirmwareReload,
+    /// List the official recovery packages of one region.
+    FirmwareRegion(String),
     /// Open the version page of the recovery package at this place in the
     /// list.
     FirmwareOpen(usize),

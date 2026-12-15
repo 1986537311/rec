@@ -340,43 +340,53 @@ fn download_firmware(
         let rel = if rel_dir.is_empty() { target.name.clone() } else { format!("{rel_dir}/{}", target.name) };
         let mut came = None::<u64>;
         let mut gained = false;
-        let mut last = None;
-        let mut progress = |p: Progress| {
-            if let Progress::Downloading { done, .. } = p {
-                let now = Instant::now();
-                if came.is_some_and(|before| done > before) {
-                    gained = true;
-                }
-                came = Some(done);
-                samples.push((now, done));
-                samples.retain(|(at, _)| now.duration_since(*at) <= RATE_OVER);
+        let mut last_error = None;
+        for url in &target.urls {
+            if stop.load(Ordering::Relaxed) {
+                return (End::Stopped, None);
             }
-            let rate = match (samples.first(), samples.last()) {
-                (Some((t0, d0)), Some((t1, d1))) if t1 > t0 => ((d1 - d0) as f64 / t1.duration_since(*t0).as_secs_f64()) as u64,
-                _ => 0,
+            let (result, last) = {
+                let mut last = None;
+                let mut progress = |p: Progress| {
+                    if let Progress::Downloading { done, .. } = p {
+                        let now = Instant::now();
+                        if came.is_some_and(|before| done > before) {
+                            gained = true;
+                        }
+                        came = Some(done);
+                        samples.push((now, done));
+                        samples.retain(|(at, _)| now.duration_since(*at) <= RATE_OVER);
+                    }
+                    let rate = match (samples.first(), samples.last()) {
+                        (Some((t0, d0)), Some((t1, d1))) if t1 > t0 => ((d1 - d0) as f64 / t1.duration_since(*t0).as_secs_f64()) as u64,
+                        _ => 0,
+                    };
+                    if told.elapsed() >= PROGRESS_EVERY {
+                        told = Instant::now();
+                        tell(Event::Progress(p, rate));
+                    }
+                    last = Some((p, rate));
+                };
+                let result = download::fetch_sized(&a, url, &dest, target.size, stop, &mut progress);
+                (result, last)
             };
-            if told.elapsed() >= PROGRESS_EVERY {
-                told = Instant::now();
+            if let Some((p, rate)) = last {
                 tell(Event::Progress(p, rate));
             }
-            last = Some((p, rate));
-        };
-        let url = target.urls.first().map(String::as_str).unwrap_or_default();
-        let result = download::fetch_sized(&a, url, &dest, target.size, stop, &mut progress);
-        if let Some((p, rate)) = last {
-            tell(Event::Progress(p, rate));
+            match result {
+                Ok(()) => return (End::Downloaded, Some(rel)),
+                Err(e) if e.is::<skyward_net::Stopped>() || stop.load(Ordering::Relaxed) => return (End::Stopped, None),
+                Err(e) if e.downcast_ref::<NoRoom>().is_some() => {
+                    let room = e.downcast_ref::<NoRoom>().expect("checked above");
+                    return (End::Failed(Failure::NoRoom { needed: room.needed, free: room.free }), None);
+                }
+                Err(e) => {
+                    let _ = skyward_sys::kmsg(&format!("downloading {} from {}: {e:#}", target.name, host(url)));
+                    last_error = Some(e);
+                }
+            }
         }
-        let e = match result {
-            Ok(()) => return (End::Downloaded, Some(rel)),
-            Err(e) => e,
-        };
-        if e.is::<skyward_net::Stopped>() || stop.load(Ordering::Relaxed) {
-            return (End::Stopped, None);
-        }
-        if let Some(room) = e.downcast_ref::<NoRoom>() {
-            return (End::Failed(Failure::NoRoom { needed: room.needed, free: room.free }), None);
-        }
-        let _ = skyward_sys::kmsg(&format!("downloading {} from {}: {e:#}", target.name, host(url)));
+        let e = last_error.unwrap_or_else(|| anyhow::anyhow!("no download address answered"));
         failed = if gained { 1 } else { failed + 1 };
         if failed >= TRIES {
             return (End::Failed(Failure::Other(format!("{e:#}"))), None);
