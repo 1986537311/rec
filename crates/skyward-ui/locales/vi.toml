@@ -617,7 +617,6 @@ wipe = "Xóa dữ liệu"
 relabel = "Sửa ngữ cảnh SELinux"
 filesystems = "Hệ thống tệp"
 usb_backup = "Sao lưu ra USB"
-tools = "Công cụ ngoại tuyến"
 
 [home]
 tap_to_see_why = "Nhấn để xem lý do"
@@ -987,7 +986,6 @@ skyward_update = "capnhat cap nhat nangcap taixuong"
 specs = "thongso thong so tatca"
 license = "giayphep giay phep nguonmo"
 fonts = "phongchu phong chu"
-tools = "cong cu tools dong ho bam gio dem nguoc"
 
 [backup]
 contents = "Nội dung"
@@ -1671,21 +1669,6 @@ keep = "Hủy gỡ"
 uninstall_note = "Việc gỡ có hiệu lực ở lần khởi động sau và có thể hủy trước đó."
 install_zip = "Cài làm mô-đun"
 install_done = "Đã cài; sẽ tải ở lần khởi động sau."
-
-[tools]
-stopwatch = "Đồng hồ bấm giờ"
-countdown = "Đếm ngược"
-start = "Bắt đầu"
-pause = "Tạm dừng"
-resume = "Tiếp tục"
-restart = "Bắt đầu lại"
-reset = "Đặt lại"
-shorter = "Bớt một phút"
-longer = "Thêm một phút"
-running = "Đang chạy"
-paused = "Đã tạm dừng"
-finished = "Hết giờ"
-note = "Đồng hồ bấm giờ và đếm ngược vẫn chạy khi các trang khác đang hiển thị."
 
 [personal_backup]
 button = "Sao lưu USB"

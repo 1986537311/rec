@@ -47,12 +47,6 @@ pub struct State {
     /// The time, in Unix seconds and to the minute, at which the time zone
     /// pages tell how far each zone is from UTC.
     pub now: i64,
-    /// The recovery's monotonic clock as of the last tick, for the offline
-    /// tools to read their timers at.
-    pub tool_now: u64,
-    /// The offline tools: the stopwatch and the countdown.
-    pub stopwatch: Stopwatch,
-    pub countdown: Countdown,
     /// How wallpapers are drawn: the folder pictures come from, the
     /// overlay, card opacity and blur, and their draft while edited.
     pub appearance: crate::appearance::Appearance,
@@ -405,9 +399,6 @@ impl Default for State {
             time_zone: listed(FIRST_ZONE).expect("the first zone is one listed"),
             system_zone: None,
             now: 0,
-            tool_now: 0,
-            stopwatch: Stopwatch::default(),
-            countdown: Countdown::default(),
             appearance: crate::appearance::Appearance::default(),
             appearance_edit: None,
             wallpaper: None,

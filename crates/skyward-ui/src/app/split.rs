@@ -63,7 +63,6 @@ pub(super) fn sidebar_section(screen: Screen, of_restore: bool) -> Option<Screen
         | Screen::WallpaperGallery
         | Screen::WallpaperImagePreview => Some(Screen::Settings),
         Screen::Reboot => Some(Screen::Reboot),
-        Screen::Tools => Some(Screen::Home),
         Screen::Home | Screen::Search | Screen::Fastboot | Screen::CantStart | Screen::Unhandled => None,
     }
 }

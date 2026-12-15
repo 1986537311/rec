@@ -617,7 +617,6 @@ wipe = "Daten löschen"
 relabel = "SELinux-Kontexte reparieren"
 filesystems = "Dateisysteme"
 usb_backup = "Auf USB sichern"
-tools = "Offline-Werkzeuge"
 
 [home]
 tap_to_see_why = "Für Details tippen"
@@ -987,7 +986,6 @@ skyward_update = "aktualisieren aktualisierung herunterladen"
 specs = "spezifikationen prozessor akku speicher"
 license = "lizenz lizenzen quelloffen"
 fonts = "schrift schriftart schriftarten"
-tools = "werkzeuge tools stoppuhr timer countdown"
 
 [backup]
 contents = "Inhalt"
@@ -1671,21 +1669,6 @@ keep = "Deinstallation abbrechen"
 uninstall_note = "Die Deinstallation wirkt beim nächsten Start und kann bis dahin abgebrochen werden."
 install_zip = "Als Modul installieren"
 install_done = "Installiert; wird beim nächsten Start geladen."
-
-[tools]
-stopwatch = "Stoppuhr"
-countdown = "Countdown"
-start = "Starten"
-pause = "Pausieren"
-resume = "Fortsetzen"
-restart = "Neu starten"
-reset = "Zurücksetzen"
-shorter = "Eine Minute weniger"
-longer = "Eine Minute mehr"
-running = "Läuft"
-paused = "Pausiert"
-finished = "Zeit abgelaufen"
-note = "Stoppuhr und Countdown laufen weiter, während andere Seiten angezeigt werden."
 
 [personal_backup]
 button = "USB-Sicherung"

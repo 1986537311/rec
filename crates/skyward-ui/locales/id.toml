@@ -612,7 +612,6 @@ wipe = "Hapus data"
 relabel = "Perbaiki konteks SELinux"
 filesystems = "Sistem file"
 usb_backup = "Cadangkan ke USB"
-tools = "Alat offline"
 
 [home]
 tap_to_see_why = "Ketuk untuk lihat sebabnya"
@@ -978,7 +977,6 @@ skyward_update = "pembaruan perbarui versi rilis unduh"
 specs = "spesifikasi spek semua"
 license = "lisensi sumber terbuka"
 fonts = "huruf antarmuka tampilan"
-tools = "alat tools stopwatch timer hitung mundur"
 
 [backup]
 contents = "Isi"
@@ -1657,21 +1655,6 @@ keep = "Batalkan pencopotan"
 uninstall_note = "Pencopotan berlaku saat mulai berikutnya dan bisa dibatalkan sampai saat itu."
 install_zip = "Pasang sebagai modul"
 install_done = "Terpasang; dimuat saat mulai berikutnya."
-
-[tools]
-stopwatch = "Stopwatch"
-countdown = "Hitung mundur"
-start = "Mulai"
-pause = "Jeda"
-resume = "Lanjutkan"
-restart = "Mulai lagi"
-reset = "Atur ulang"
-shorter = "Kurangi satu menit"
-longer = "Tambah satu menit"
-running = "Berjalan"
-paused = "Dijeda"
-finished = "Waktu habis"
-note = "Stopwatch dan hitung mundur tetap berjalan saat halaman lain ditampilkan."
 
 [personal_backup]
 button = "Cadangan USB"

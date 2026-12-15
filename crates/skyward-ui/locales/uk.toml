@@ -627,7 +627,6 @@ wipe = "Очищення даних"
 relabel = "Виправлення контекстів SELinux"
 filesystems = "Файлові системи"
 usb_backup = "Резервна копія на USB"
-tools = "Офлайн-інструменти"
 
 [home]
 tap_to_see_why = "Торкніться, щоб побачити причину"
@@ -1005,7 +1004,6 @@ skyward_update = "onovlennia versiia vypusk"
 specs = "kharakterystyky parametry"
 license = "litsenziia litsenzii"
 fonts = "shryft shryfty"
-tools = "tools instrumenty taymer sekundomer"
 
 [backup]
 contents = "Вміст"
@@ -1699,21 +1697,6 @@ keep = "Скасувати видалення"
 uninstall_note = "Видалення набуде чинності при наступному запуску; до того його можна скасувати."
 install_zip = "Встановити як модуль"
 install_done = "Встановлено; завантажиться при наступному запуску."
-
-[tools]
-stopwatch = "Секундомір"
-countdown = "Зворотний таймер"
-start = "Запустити"
-pause = "Пауза"
-resume = "Продовжити"
-restart = "Запустити ще раз"
-reset = "Скинути"
-shorter = "На хвилину менше"
-longer = "На хвилину більше"
-running = "Триває"
-paused = "Призупинено"
-finished = "Час вийшов"
-note = "Секундомір і таймер продовжують іти, поки відкриті інші сторінки."
 
 [personal_backup]
 button = "Копія на USB"

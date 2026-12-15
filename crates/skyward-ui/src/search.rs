@@ -55,7 +55,6 @@ pub const ENTRIES: &[Entry] = &[
     entry(page::BACKUP, HOME, Screen::Backup, keys::BACKUP),
     entry(page::RESTORE, HOME, Screen::Restore, keys::RESTORE),
     entry(MOUNT, HOME, Screen::Mount, keys::MOUNT),
-    entry(page::TOOLS, HOME, Screen::Tools, keys::TOOLS),
     entry(page::WIPE, HOME, Screen::Wipe, keys::WIPE),
     entry(ADVANCED, HOME, Screen::Advanced, keys::ADVANCED),
     entry(page::FILES, ADVANCED, Screen::Files, keys::FILES),

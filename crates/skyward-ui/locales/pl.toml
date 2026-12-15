@@ -627,7 +627,6 @@ wipe = "Czyszczenie danych"
 relabel = "Konteksty SELinux"
 filesystems = "Systemy plików"
 usb_backup = "Kopia zapasowa na USB"
-tools = "Narzędzia offline"
 
 [home]
 tap_to_see_why = "Kliknij, aby poznać powód"
@@ -1005,7 +1004,6 @@ skyward_update = "aktualizacja wydanie pobierz"
 specs = "wszystkie parametry specyfikacja"
 license = "licencje licencja"
 fonts = "czcionki czcionka interfejsu"
-tools = "narzedzia tools stoper minutnik odliczanie"
 
 [backup]
 contents = "Zawartość"
@@ -1699,21 +1697,6 @@ keep = "Anuluj odinstalowanie"
 uninstall_note = "Odinstalowanie działa od następnego uruchomienia i można je do tego czasu anulować."
 install_zip = "Zainstaluj jako moduł"
 install_done = "Zainstalowano; wczyta się przy następnym uruchomieniu."
-
-[tools]
-stopwatch = "Stoper"
-countdown = "Odliczanie"
-start = "Uruchom"
-pause = "Wstrzymaj"
-resume = "Wznów"
-restart = "Uruchom ponownie"
-reset = "Wyzeruj"
-shorter = "O minutę mniej"
-longer = "O minutę więcej"
-running = "Działa"
-paused = "Wstrzymane"
-finished = "Czas minął"
-note = "Stoper i odliczanie działają dalej, gdy wyświetlane są inne strony."
 
 [personal_backup]
 button = "Kopia na USB"

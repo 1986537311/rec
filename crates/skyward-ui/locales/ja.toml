@@ -612,7 +612,6 @@ wipe = "データを消去"
 relabel = "SELinux コンテキストを修復"
 filesystems = "ファイルシステム"
 usb_backup = "USB にバックアップ"
-tools = "オフラインツール"
 
 [home]
 tap_to_see_why = "タップして原因を表示"
@@ -978,7 +977,6 @@ skyward_update = "skywardappudeto appudeto koushin saishin"
 specs = "shiyou supekku subetenoshiyou"
 license = "raisensu opunsosu"
 fonts = "fonto shotai toufuku"
-tools = "tools offline tool stopwatch timer countdown"
 
 [backup]
 contents = "バックアップ内容"
@@ -1657,21 +1655,6 @@ keep = "削除を取消"
 uninstall_note = "削除は次回起動時に反映され、それまでは取り消せます。"
 install_zip = "モジュールとしてインストール"
 install_done = "インストールしました。次回起動時に読み込まれます。"
-
-[tools]
-stopwatch = "ストップウォッチ"
-countdown = "カウントダウン"
-start = "開始"
-pause = "一時停止"
-resume = "再開"
-restart = "もう一度開始"
-reset = "リセット"
-shorter = "1分減らす"
-longer = "1分増やす"
-running = "計測中"
-paused = "一時停止中"
-finished = "時間切れ"
-note = "ストップウォッチとカウントダウンは別のページを表示している間も進みます。"
 
 [personal_backup]
 button = "USB バックアップ"

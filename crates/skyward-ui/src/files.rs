@@ -563,8 +563,6 @@ pub fn new_folder_dialog(
         .max(m.margin);
     let card_y = rest_y + rise * (screen_h - rest_y) / (screen_h - rest_top).max(1.0);
     let radius = m.dp(24.0);
-    c.fill_rect(card_x + radius, card_y, card_w - radius * 2.0, card_h, t.pal.card);
-    c.fill_rect(card_x, card_y + radius, card_w, card_h - radius * 2.0, t.pal.card);
     c.fill_round_rect(card_x, card_y, card_w, card_h, radius, t.pal.card);
     c.text_center(
         &f.heading,

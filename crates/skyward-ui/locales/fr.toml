@@ -622,7 +622,6 @@ wipe = "Effacer les données"
 relabel = "Corriger les contextes SELinux"
 filesystems = "Systèmes de fichiers"
 usb_backup = "Sauvegarde sur USB"
-tools = "Outils hors ligne"
 
 [home]
 tap_to_see_why = "Appuyez pour voir pourquoi"
@@ -996,7 +995,6 @@ skyward_update = "maj mise jour nouveaute"
 specs = "specifications caracteristiques materiel"
 license = "licence libre"
 fonts = "police polices typographie"
-tools = "outils tools chronometre minuteur compte a rebours"
 
 [backup]
 contents = "Contenu"
@@ -1685,21 +1683,6 @@ keep = "Annuler la désinstallation"
 uninstall_note = "La désinstallation prend effet au prochain démarrage et peut être annulée d'ici là."
 install_zip = "Installer comme module"
 install_done = "Installé ; il se chargera au prochain démarrage."
-
-[tools]
-stopwatch = "Chronomètre"
-countdown = "Compte à rebours"
-start = "Démarrer"
-pause = "Pause"
-resume = "Reprendre"
-restart = "Redémarrer"
-reset = "Réinitialiser"
-shorter = "Une minute de moins"
-longer = "Une minute de plus"
-running = "En cours"
-paused = "En pause"
-finished = "Temps écoulé"
-note = "Le chronomètre et le compte à rebours continuent de tourner pendant que d'autres pages s'affichent."
 
 [personal_backup]
 button = "Sauvegarde USB"

@@ -945,7 +945,6 @@ mod tests {
             Screen::Backup,
             Screen::Restore,
             Screen::Advanced,
-            Screen::Tools,
             Screen::WallpaperAppearance,
             Screen::WallpaperGallery,
             Screen::WallpaperImagePreview,

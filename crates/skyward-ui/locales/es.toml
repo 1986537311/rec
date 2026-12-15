@@ -622,7 +622,6 @@ wipe = "Borrar datos"
 relabel = "Corregir contextos SELinux"
 filesystems = "Sistemas de archivos"
 usb_backup = "Copia de seguridad en USB"
-tools = "Herramientas sin conexión"
 
 [home]
 tap_to_see_why = "Toca para ver el motivo"
@@ -996,7 +995,6 @@ skyward_update = "actualizar actualizacion nueva descargar"
 specs = "especificaciones caracteristicas bateria procesador"
 license = "licencia licencias codigo abierto"
 fonts = "fuente fuentes tipografia letra"
-tools = "herramientas tools cronometro temporizador cuenta atras"
 
 [backup]
 contents = "Contenido"
@@ -1685,21 +1683,6 @@ keep = "Cancelar desinstalación"
 uninstall_note = "La desinstalación se aplica en el próximo inicio y se puede cancelar hasta entonces."
 install_zip = "Instalar como módulo"
 install_done = "Instalado; se carga en el próximo inicio."
-
-[tools]
-stopwatch = "Cronómetro"
-countdown = "Cuenta atrás"
-start = "Iniciar"
-pause = "Pausar"
-resume = "Reanudar"
-restart = "Empezar de nuevo"
-reset = "Restablecer"
-shorter = "Un minuto menos"
-longer = "Un minuto más"
-running = "En marcha"
-paused = "En pausa"
-finished = "Se acabó el tiempo"
-note = "El cronómetro y la cuenta atrás siguen contando mientras se muestran otras páginas."
 
 [personal_backup]
 button = "Copia USB"

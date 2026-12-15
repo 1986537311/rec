@@ -622,7 +622,6 @@ wipe = "Cancella dati"
 relabel = "Correggi contesti SELinux"
 filesystems = "File system"
 usb_backup = "Backup su USB"
-tools = "Strumenti offline"
 
 [home]
 tap_to_see_why = "Tocca per vedere il motivo"
@@ -996,7 +995,6 @@ skyward_update = "aggiornamento aggiorna versione scarica"
 specs = "specifiche caratteristiche processore batteria"
 license = "licenza licenze codice aperto"
 fonts = "carattere caratteri tipo"
-tools = "strumenti tools cronometro timer conto alla rovescia"
 
 [backup]
 contents = "Contenuto"
@@ -1685,21 +1683,6 @@ keep = "Annulla disinstallazione"
 uninstall_note = "La disinstallazione ha effetto al prossimo avvio e può essere annullata fino ad allora."
 install_zip = "Installa come modulo"
 install_done = "Installato; verrà caricato al prossimo avvio."
-
-[tools]
-stopwatch = "Cronometro"
-countdown = "Conto alla rovescia"
-start = "Avvia"
-pause = "Pausa"
-resume = "Riprendi"
-restart = "Ricomincia"
-reset = "Reimposta"
-shorter = "Un minuto in meno"
-longer = "Un minuto in più"
-running = "In corso"
-paused = "In pausa"
-finished = "Tempo scaduto"
-note = "Il cronometro e il conto alla rovescia continuano a scorrere mentre sono mostrate altre pagine."
 
 [personal_backup]
 button = "Backup USB"

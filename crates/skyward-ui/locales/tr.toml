@@ -617,7 +617,6 @@ wipe = "Verileri temizle"
 relabel = "SELinux bağlamlarını düzelt"
 filesystems = "Dosya sistemleri"
 usb_backup = "USB’ye yedekle"
-tools = "Çevrimdışı araçlar"
 
 [home]
 tap_to_see_why = "Nedenini görmek için dokunun"
@@ -987,7 +986,6 @@ skyward_update = "guncelleme guncelle yukselt surum indir"
 specs = "ozellikler donanim bilgi"
 license = "lisans acik kaynak"
 fonts = "yazi tipi arayuz"
-tools = "araclar tool tools kronometre sayac geri sayim"
 
 [backup]
 contents = "İçerik"
@@ -1671,21 +1669,6 @@ keep = "Kaldırmayı iptal et"
 uninstall_note = "Kaldırma sonraki başlatmada etkili olur ve o zamana kadar geri alınabilir."
 install_zip = "Modül olarak kur"
 install_done = "Kuruldu; sonraki başlatmada yüklenir."
-
-[tools]
-stopwatch = "Kronometre"
-countdown = "Geri sayım"
-start = "Başlat"
-pause = "Duraklat"
-resume = "Devam ettir"
-restart = "Yeniden başlat"
-reset = "Sıfırla"
-shorter = "Bir dakika az"
-longer = "Bir dakika fazla"
-running = "Çalışıyor"
-paused = "Duraklatıldı"
-finished = "Süre doldu"
-note = "Kronometre ve geri sayım, başka sayfalar açıkken de süreyi işler."
 
 [personal_backup]
 button = "USB yedeği"

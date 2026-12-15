@@ -68,7 +68,6 @@ mod state;
 mod systems;
 mod split;
 mod terminal;
-mod tools;
 #[cfg(test)]
 mod testing;
 mod typing;
@@ -96,7 +95,6 @@ pub use skyward::*;
 pub use state::*;
 pub use systems::*;
 pub use terminal::*;
-pub use tools::*;
 pub use update::*;
 pub use wipe::*;
 pub use wlan::*;
@@ -265,9 +263,6 @@ pub enum Screen {
     /// A network added by hand: its name, how it is protected and its
     /// password, typed on the screen's keyboard.
     WlanAdd,
-    /// The offline tools: a stopwatch and a countdown that keep time while
-    /// other pages show.
-    Tools,
     /// Wallpaper and appearance: the folder pictures come from, the
     /// overlay, card opacity and blur, and saving or leaving them.
     WallpaperAppearance,
@@ -611,8 +606,6 @@ pub enum Action {
     StopPackageDownload,
     /// Install the package downloaded from the site.
     InstallPackage,
-    /// A control of the offline tools page.
-    Tool(Tool),
     /// Open the wallpaper appearance page, beginning an edit.
     BeginWallpaperAppearance,
     /// Browse the images in the chosen wallpaper folder.
@@ -1978,8 +1971,6 @@ impl App {
             chord,
             sidebar,
             self.lock_deadline(),
-            self.state.stopwatch.due(now),
-            self.state.countdown.due(now),
         ]
         .into_iter()
             .flatten()
@@ -2201,21 +2192,6 @@ impl App {
         self.follow_scroll(now);
         if self.split_active() {
             self.tick_sidebar(now);
-        }
-        let showing = self.screen() == Screen::Tools;
-        if self.state.tool_now != now {
-            self.state.tool_now = now;
-            if showing {
-                self.dirty = true;
-            }
-        }
-        let watch_changed = self.state.stopwatch.tick(now, showing);
-        let (count_changed, reached) = self.state.countdown.tick(now, showing);
-        if watch_changed || count_changed {
-            self.dirty = true;
-        }
-        if reached {
-            fx.push(Effect::Haptic);
         }
         fx
     }
