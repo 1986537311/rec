@@ -260,8 +260,9 @@ impl App {
         let changed = was.iter().filter(|a| !held.contains(a)).chain(held.iter().filter(|a| !was.contains(a)));
         let rects: Option<Vec<Rect>> = self.frame.as_ref().and_then(|fr| {
             let of_page = |a: &Action| fr.hits.iter().find(|h| h.action == *a).map(|h| h.rect);
+            let of_keys = |a: &Action| fr.keyboard_hits.iter().find(|h| h.action == *a).map(|h| Rect { y: h.rect.y + scroll, ..h.rect });
             let of_list = |a: &Action| fr.menu.as_ref()?.hits.iter().find(|h| h.action == *a).map(|h| Rect { y: h.rect.y + scroll, ..h.rect });
-            changed.map(|a| of_list(a).or_else(|| of_page(a))).collect()
+            changed.map(|a| of_list(a).or_else(|| of_keys(a)).or_else(|| of_page(a))).collect()
         });
         match rects {
             Some(rects) => rects.into_iter().for_each(|r| self.refresh_rows(r.y.floor() as u32, (r.y + r.h).ceil() as u32)),
@@ -354,7 +355,7 @@ mod tests {
         let mut app = opened(Screen::Search, &f, &i);
         let mut c = Canvas::new(W, H);
         let grey = |app: &mut App, c: &mut Canvas, ch: char, now: u64| {
-            let rect = app.frame(&f, &i).hits.iter().find(|h| h.action == key(ch)).expect("the key is on the page").rect;
+            let rect = app.frame(&f, &i).keyboard_hits.iter().find(|h| h.action == key(ch)).expect("the key is on the page").rect;
             app.compose(c, &f, &i, "12:00", now);
             // Clear of the letter, in the key's corner.
             grey_at(c, rect.x + rect.w * 0.2, rect.y + rect.h * 0.2)

@@ -1312,7 +1312,7 @@ mod tests {
             hits.iter().find(|h| h.action == Action::Open(screen)).unwrap().rect.centre()
         };
         let key = |app: &mut App, ch| {
-            let (x, y) = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Type(Cap::Char(ch))).unwrap().rect.centre();
+            let (x, y) = app.frame(&f, &i).keyboard_hits.iter().find(|h| h.action == Action::Type(Cap::Char(ch))).unwrap().rect.centre();
             (x + sw, y)
         };
 
