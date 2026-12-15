@@ -814,7 +814,7 @@ impl App {
                 let ssid = self.state.details.as_ref().expect("auto connect is turned on a network's page").ssid.clone();
                 let on = self.state.saved.get(&ssid).is_some_and(|k| k.auto_connect);
                 self.state.saved.set_auto_connect(&ssid, !on);
-                self.dirty = true;
+                self.refresh();
                 return Vec::new();
             }
             Action::ForgetAllNetworks => {
@@ -822,7 +822,12 @@ impl App {
                 self.state.saved.clear();
                 self.state.left.clear();
                 self.state.asked_join = None;
-                self.dirty = true;
+                // The row held down is gone with the networks it listed:
+                // drop its press art before the page is drawn without it,
+                // or the held row would be laid out against the shorter page.
+                self.row_press = None;
+                self.row_art = None;
+                self.refresh();
                 return ssids.into_iter().map(Effect::ForgetWlan).collect();
             }
             Action::Rescan => return vec![Effect::ScanWlan],
