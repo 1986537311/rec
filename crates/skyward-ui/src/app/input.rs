@@ -5,9 +5,37 @@ use super::*;
 
 impl App {
     pub fn touch(&mut self, mut ev: Touch, f: &Fonts, now: u64) -> Vec<Effect> {
-        // A finger on the dark panel lights nothing, as on the phone's own
-        // system, where the power key lights it.
+        // A finger on the dark panel lights nothing by itself, as on the
+        // phone's own system, where the power key lights it - except that a
+        // second tap where the first one landed lights it. Neither tap works
+        // anything on the page.
         if !self.display_on {
+            if !self.state.double_tap {
+                self.tapped = None;
+                self.dark_touch = None;
+                return Vec::new();
+            }
+            match ev {
+                Touch::Down(_, x, y) => self.dark_touch = Some((Tap { x, y }, now)),
+                Touch::Move(_, x, y) => {
+                    let slop = self.theme().m.dp(8.0);
+                    if self.dark_touch.is_some_and(|(start, at)| {
+                        now.saturating_sub(at) > Tap::MAX_MS || (x - start.x).abs() > slop || (y - start.y).abs() > slop
+                    }) {
+                        self.dark_touch = None;
+                        self.tapped = None;
+                    }
+                }
+                Touch::Up(_) => {
+                    if let Some((tap, at)) = self.dark_touch.take() {
+                        if now.saturating_sub(at) <= Tap::MAX_MS {
+                            self.tap(now, tap.x, tap.y);
+                        } else {
+                            self.tapped = None;
+                        }
+                    }
+                }
+            }
             return Vec::new();
         }
         let finger = ev.finger();

@@ -36,7 +36,32 @@ impl App {
             self.curtain.set(true, now);
         }
         self.woke_at = Some(now);
+        self.tapped = None;
+        self.dark_touch = None;
         self.stir(now);
+    }
+
+    /// A native double-tap report only lights a dark panel. It never acts
+    /// like the power key, which would turn an already lit panel off.
+    pub fn gesture_wake(&mut self, now: u64) -> Vec<Effect> {
+        if self.state.double_tap && !self.display_on {
+            self.wake(now);
+            self.drag = Drag::Waking;
+        }
+        Vec::new()
+    }
+
+    /// A completed tap on the dark panel: the second of two taps that land
+    /// near each other, soon enough, lights it.
+    pub(super) fn tap(&mut self, now: u64, x: f32, y: f32) {
+        let tap = Tap { x, y };
+        let doubled = self
+            .tapped
+            .filter(|(first, at)| now.saturating_sub(*at) <= Tap::WINDOW_MS && first.doubles(&tap, self.w as f32));
+        match doubled {
+            Some(_) => self.wake(now),
+            None => self.tapped = Some((tap, now)),
+        }
     }
 
     /// A charger or a computer was attached, `cable_in`, or taken away: the
@@ -95,6 +120,8 @@ impl App {
     /// now, then the panel goes off. A finger on the glass lets go of what
     /// it held, and the page stops where it is.
     pub(super) fn sleep(&mut self, now: u64) {
+        self.tapped = None;
+        self.dark_touch = None;
         self.darkening = self.panel(now);
         self.curtain.set(false, now);
         self.display_on = false;
@@ -568,4 +595,35 @@ mod tests {
         assert!(!app.display_on());
         assert_eq!(app.state.install, Install::Idle);
     }
+    #[test]
+    fn two_taps_on_the_dark_panel_light_it() {
+        let (f, _) = (fonts(), info());
+        let mut app = App::new(Screen::Home, W, H, PPD);
+        app.state.double_taps = true;
+        app.state.double_tap = true;
+        app.sleep(100);
+        assert!(!app.display_on());
+        let (x, y) = (W as f32 / 2.0, H as f32 / 2.0);
+        app.touch(Touch::Down(0, x, y), &f, 200);
+        app.touch(Touch::Up(0), &f, 240);
+        assert!(!app.display_on(), "one tap alone stays dark");
+        app.touch(Touch::Down(0, x, y), &f, 300);
+        app.touch(Touch::Up(0), &f, 340);
+        assert!(app.display_on(), "the second nearby tap lights it");
+        assert!(app.touch(Touch::Up(0), &f, 350).is_empty());
+    }
+
+    #[test]
+    fn a_native_wake_only_lights_a_dark_panel() {
+        let mut app = App::new(Screen::Home, W, H, PPD);
+        app.state.double_taps = true;
+        app.state.double_tap = true;
+        assert!(app.gesture_wake(200).is_empty());
+        assert!(app.display_on(), "a lit panel stays lit");
+        app.sleep(300);
+        assert!(!app.display_on());
+        assert!(app.gesture_wake(400).is_empty());
+        assert!(app.display_on());
+    }
+
 }

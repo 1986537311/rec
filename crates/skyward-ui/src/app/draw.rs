@@ -229,7 +229,7 @@ impl App {
         let curtain = self.curtain.level(now);
         out.dim(curtain);
         self.compose_prof[5] += other_at.elapsed().as_micros() as u64;
-        if charge > 0.0 || curtain > 0.0 || self.split_active() {
+        if charge > 0.0 || curtain < 1.0 || self.split_active() {
             self.wallpaper_force = true;
             self.wallpaper_rows.clear();
             self.wallpaper_cur.clear();

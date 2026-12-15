@@ -16,6 +16,7 @@ use crate::secure;
 use crate::services;
 use crate::settings;
 use crate::systems;
+use crate::touch;
 use crate::updates;
 use crate::wipe::{self, Eraser, Measurer, Step};
 use crate::wlan;
@@ -1348,6 +1349,8 @@ struct Pages<'a> {
     /// The frame last drawn.
     screen: Canvas,
     inputs: Inputs,
+    /// The native Xiaomi double-tap control, where the touch driver offers it.
+    gesture: Option<touch::Gesture>,
     started: Instant,
     /// Whether the wait for a touch panel to come up is over.
     touch_known: bool,
@@ -1575,6 +1578,15 @@ impl<'a> Pages<'a> {
         };
         let mut app = App::new(first, w, h, cfg.display.density as f32 / 160.0);
         app.set_screen_corners(cfg.display.corner_radius as f32);
+        let mut gesture = match cfg.touch.xiaomi_double_tap.as_ref().map(touch::Gesture::open).transpose() {
+            Ok(gesture) => gesture,
+            Err(error) => {
+                skyward_sys::kmsg(&format!("native double tap unavailable: {error:#}"))?;
+                None
+            }
+        };
+        app.state.double_taps = gesture.is_some() || cfg.touch.double_tap;
+        app.state.double_tap = app.state.double_taps && cfg.touch.double_tap;
         // The settings kept from the starts before, read before the port came
         // up, are back before the first frame, and before file transfer
         // starts with its switch and the time zone. The pages speak the
@@ -1714,6 +1726,7 @@ impl<'a> Pages<'a> {
             surface,
             screen,
             inputs,
+            gesture,
             started,
             touch_known: false,
             control,
@@ -1975,6 +1988,14 @@ impl<'a> Pages<'a> {
             }
         }
         self.tick(now)?;
+        let double_tap = self.app.state.double_tap;
+        if let Some(error) = self.gesture.as_mut().and_then(|native| native.set(double_tap).err()) {
+            skyward_sys::kmsg(&format!("native double tap failed: {error:#}"))?;
+            self.gesture = None;
+            self.app.state.double_tap = false;
+            self.app.state.double_taps = false;
+            self.app.refresh();
+        }
         self.take_readings(now)?;
         // In fastboot the page follows fastbootd and the cable each second.
         if self.fastboot && self.port_at.elapsed().as_secs() >= 1 {
@@ -2341,6 +2362,7 @@ impl<'a> Pages<'a> {
             && self.leave_at.is_none()
             && !joining
             && !running
+            && !(self.app.state.double_tap && self.gesture.is_none())
             && self.asked.is_none()
             && usb_link()? != UsbLink::Connected)
     }
@@ -3551,6 +3573,7 @@ impl Pages<'_> {
                 }
                 Incoming::Input(Event::Key(k, true)) => self.app.key(k, now),
                 Incoming::Input(Event::Key(k, false)) => self.app.key_up(k, now),
+                Incoming::Input(Event::Wake) => self.app.gesture_wake(now),
             };
             self.carry_out(effects, now)?;
         }

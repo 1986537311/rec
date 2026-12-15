@@ -413,6 +413,20 @@ pub struct Touch {
     /// step of starting the controller.
     #[serde(default)]
     pub writes: Vec<Write>,
+    /// Enable double tap by default. Without a native gesture interface,
+    /// this uses coordinates while dark and keeps the phone out of suspend.
+    #[serde(default)]
+    pub double_tap: bool,
+    /// The Xiaomi touch driver's common-data ABI, whose double-tap mode
+    /// reports KEY_WAKEUP even while coordinates are stopped.
+    pub xiaomi_double_tap: Option<XiaomiDoubleTap>,
+}
+
+/// The native Xiaomi touch driver's double-tap control.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct XiaomiDoubleTap {
+    pub path: String,
+    pub touch_id: i8,
 }
 
 /// Partitions as the phone itself mounts them.
@@ -635,6 +649,12 @@ impl DeviceConfig {
             for name in &s.capabilities {
                 ensure!(capability(name).is_some(), "[[service]] {}: {name} is not a capability init knows", s.path);
             }
+        }
+        if let Some(gesture) = &cfg.touch.xiaomi_double_tap {
+            ensure!(
+                from_the_top(Path::new(&gesture.path)) && gesture.touch_id >= 0,
+                "[touch.xiaomi_double_tap] needs an absolute path and a nonnegative touch_id"
+            );
         }
         for folder in &cfg.backup.data_skipped {
             let path = Path::new(folder);

@@ -55,6 +55,9 @@ pub struct Settings {
     /// opens.
     pub system_time_zone: Option<String>,
     pub vibrate: bool,
+    /// Missing in older files: use the device's initial choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub double_tap: Option<bool>,
     /// The vibration slider's place, from 0 at its left end to 1.
     pub vibration: f32,
     /// A computer connected over USB is offered internal storage.
@@ -158,6 +161,7 @@ impl Settings {
             time_zone: TIME_ZONES[state.time_zone].tz.to_string(),
             system_time_zone: state.system_zone.as_ref().map(|zone| zone.name.clone()),
             vibrate: state.vibrate,
+            double_tap: Some(state.double_tap),
             vibration: state.vibration,
             file_transfer: state.file_transfer,
             file_serve: state.file_serve,
@@ -227,6 +231,9 @@ impl Settings {
             state.system_zone = Some(zone);
         }
         state.vibrate = self.vibrate;
+        if let Some(on) = self.double_tap {
+            state.double_tap = on && state.double_taps;
+        }
         if (0.0..=1.0).contains(&self.vibration) {
             state.vibration = self.vibration;
         }

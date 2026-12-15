@@ -523,7 +523,15 @@ pub fn settings(cx: &Ctx) -> Frame {
     if let Some(r) = vibration.below {
         out.push(Hit { rect: r, action: Action::Toggle(Switch::Vibrate) });
     }
-    y = widgets::section(&mut c, t, f, vibration.bottom, l.pick(texts::settings::GENERAL));
+    let mut below_vibration = vibration.bottom;
+    if s.double_taps {
+        let gesture = widgets::list(&mut c, t, f, below_vibration, &[Row::new(l.among("双击唤醒", "點兩下喚醒", "Double tap to wake"))
+            .icon(BLUE, Icon::Power)
+            .trail(Trail::Switch(s.double_tap))]);
+        out.extend(hits(&gesture.rows, &[Action::Toggle(Switch::DoubleTap)]));
+        below_vibration = gesture.bottom;
+    }
+    y = widgets::section(&mut c, t, f, below_vibration, l.pick(texts::settings::GENERAL));
     let general = widgets::list(&mut c, t, f, y, &[
         Row::new(l.pick(texts::page::LANGUAGE)).icon(BLUE, Icon::Globe).trail(Trail::Value(l.name())),
         Row::new(l.pick(texts::page::TIME_ZONE)).icon(ORANGE, Icon::Clock).trail(Trail::Value(s.zone_name())),

@@ -145,6 +145,7 @@ impl App {
                 }
                 let on = match switch {
                     Switch::Vibrate => &mut self.state.vibrate,
+                    Switch::DoubleTap => &mut self.state.double_tap,
                     Switch::FileTransfer => &mut self.state.file_transfer,
                     Switch::FileServe => &mut self.state.file_serve,
                     Switch::KernelSuOnline => &mut self.state.kernel_su_online,

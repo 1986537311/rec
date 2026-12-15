@@ -43,7 +43,12 @@ paths = ["/dev/st54spi_gpio"]
 # report positions itself; that is known of the 17 Ultra's Synaptics
 # controller and not yet tried on this phone's.
 [touch]
+double_tap = true
 writes = [{ path = "/sys/class/touch/touch_dev/enable_touch_raw", value = "0" }]
+
+[touch.xiaomi_double_tap]
+path = "/dev/xiaomi-touch"
+touch_id = 0
 
 # What the phone's own init runs once the system has finished starting, as
 # kernel-post-boot in /vendor/etc/init/hw/init.qti.kernel.rc. The kernel

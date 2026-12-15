@@ -89,6 +89,9 @@ pub struct State {
     pub files_query: Line,
     pub files_search: bool,
     pub vibrate: bool,
+    /// This phone can wake from two taps, and whether the user enabled it.
+    pub double_taps: bool,
+    pub double_tap: bool,
     /// How strongly the motor taps, from 0 at the slider's left end to 1
     /// at its right.
     pub vibration: f32,
@@ -435,6 +438,8 @@ impl Default for State {
             files_query: Line::default(),
             files_search: false,
             vibrate: true,
+            double_taps: false,
+            double_tap: false,
             vibration: SLIDER_START,
             file_transfer: true,
             file_serve: false,

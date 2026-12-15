@@ -688,6 +688,30 @@ pub enum Touch {
     Up(u32),
 }
 
+/// A tap on the dark panel, as the touchscreen reports it while nothing
+/// else is to be done with the finger: two of them light the screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tap {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Tap {
+    /// A held finger is not a tap.
+    pub const MAX_MS: u64 = 180;
+    /// How long after a tap another may come and still be the second of a
+    /// double tap: Android's own window.
+    pub const WINDOW_MS: u64 = 300;
+    /// How far apart two taps of one double tap may land, as a share of the
+    /// screen's width.
+    pub const SLOP: f32 = 0.08;
+
+    pub fn doubles(&self, other: &Tap, w: f32) -> bool {
+        let slop = Self::SLOP * w;
+        (other.x - self.x).abs() <= slop && (other.y - self.y).abs() <= slop
+    }
+}
+
 impl Touch {
     /// The finger's number.
     pub fn finger(self) -> u32 {
@@ -1709,6 +1733,11 @@ pub struct App {
     /// When the panel last lit from dark, for the brief guard that keeps a
     /// stray touch or key from acting on a page just put up.
     woke_at: Option<u64>,
+    /// The last tap on a dark panel and when it came, for the second tap of
+    /// a double tap to find.
+    tapped: Option<(Tap, u64)>,
+    /// A potential tap, until it lifts without dragging or holding.
+    dark_touch: Option<(Tap, u64)>,
     /// The panel at full brightness, or easing to the dim level it takes
     /// shortly before going off.
     bright: Fade,
@@ -1839,6 +1868,8 @@ impl App {
             display_on: true,
             active: None,
             woke_at: None,
+            tapped: None,
+            dark_touch: None,
             bright: full_brightness(),
             curtain: Fade::shown(BRIGHTEN, DARKEN),
             darkening: None,

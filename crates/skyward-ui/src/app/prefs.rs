@@ -19,6 +19,8 @@ pub enum Slider {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Switch {
     Vibrate,
+    /// Wake the dark panel with two taps.
+    DoubleTap,
     /// Offer internal storage to a computer over USB.
     FileTransfer,
     /// Serve the shared storage over the WLAN.

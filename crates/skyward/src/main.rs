@@ -56,6 +56,8 @@ mod systems;
 #[cfg(target_os = "android")]
 mod ui;
 #[cfg(target_os = "android")]
+mod touch;
+#[cfg(target_os = "android")]
 mod updates;
 #[cfg(any(target_os = "android", test))]
 mod waveform;
