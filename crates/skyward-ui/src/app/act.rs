@@ -1018,7 +1018,7 @@ impl App {
                 self.refresh();
             }
             Action::FirmwareMirror(host) => {
-                self.state.firmware_mirror = host;
+                self.state.firmware_mirror = host.to_string();
                 self.refresh();
             }
             Action::FirmwareSpeedTest => {

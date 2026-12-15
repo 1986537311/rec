@@ -621,7 +621,7 @@ pub enum Action {
     FirmwareServers,
     /// Use this server for official package downloads; empty for automatic
     /// speed testing before each download.
-    FirmwareMirror(String),
+    FirmwareMirror(&'static str),
     /// Test the speed of every download server now.
     FirmwareSpeedTest,
     /// Read the recovery packages the firmware site lists for this phone
