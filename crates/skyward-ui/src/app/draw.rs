@@ -327,7 +327,7 @@ impl App {
         if self.screen() == Screen::Editor && self.state.editor.as_ref().is_some_and(|ed| ed.under() != Under::Nothing) {
             return Some(self.editor_layout().strip);
         }
-        frame.hits.iter().any(|hit| matches!(hit.action, Action::Type(_))).then(|| h - widgets::keyboard_height(&t))
+        frame.hits.iter().chain(&frame.keyboard_hits).any(|hit| matches!(hit.action, Action::Type(_))).then(|| h - widgets::keyboard_height(&t))
     }
 
     /// Compose the active content pane onto `out` (width `pane_w()`), including

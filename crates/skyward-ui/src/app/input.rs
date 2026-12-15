@@ -479,6 +479,8 @@ impl App {
             Some(button)
         } else if let Some(tool) = tool {
             Some(tool)
+        } else if let Some(hit) = fr.keyboard_hits.iter().rev().find(|hit| hit.rect.contains(x, y)) {
+            Some((hit.action, hit.rect))
         } else if let Some((d, top)) = on_dock {
             d.hits.iter().find(|h| h.rect.contains(x, y - top)).map(|h| (h.action, Rect { y: h.rect.y + top, ..h.rect }))
         } else if let Some((p, top)) = on_strip {

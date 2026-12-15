@@ -53,6 +53,9 @@ pub(super) fn spot(app: &mut App, f: &Fonts, i: &DeviceInfo, action: Action) -> 
         let (x, y) = h.rect.centre();
         return (x, y - scroll);
     }
+    if let Some(h) = fr.keyboard_hits.iter().find(|h| h.action == action) {
+        return h.rect.centre();
+    }
     if let Some(p) = &fr.pinned
         && let Some(h) = p.hits.iter().find(|h| h.action == action)
     {

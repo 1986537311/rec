@@ -1574,6 +1574,9 @@ fn row_part(r: Rect, canvas: &Canvas) -> (u32, u32, u32, u32) {
 /// The keyboard at the foot of a typing page's `frame`, and where it rests.
 fn keyboard_strip(t: &Theme, frame: &Frame) -> (Canvas, i32) {
     let top = (t.m.h as f32 - widgets::keyboard_height(t)).floor() as i32;
+    if let Some(keys) = &frame.keyboard {
+        return (keys.clone(), top);
+    }
     let mut strip = Canvas::new(frame.canvas.w, (frame.canvas.h as i32 - top).max(0) as u32);
     strip.put_rows(&frame.canvas, top, frame.canvas.h as i32, 0);
     (strip, top)

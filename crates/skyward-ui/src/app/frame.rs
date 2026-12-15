@@ -49,6 +49,9 @@ pub struct Frame {
     /// Keys drawn over the page's rows, such as the file manager's search
     /// keyboard.
     pub keyboard: Option<Canvas>,
+    /// The keys' controls where they show on the glass, held still while
+    /// the page behind them scrolls.
+    pub keyboard_hits: Vec<Hit>,
     /// A menu or dialog over the page.
     pub dialog: Option<Dialog>,
     /// A text field's blinking cursor, in page coordinates.
@@ -248,6 +251,7 @@ impl Frame {
             scrollback: None,
             dock: None,
             keyboard: None,
+            keyboard_hits: Vec::new(),
             dialog: None,
             caret: None,
             fields: Vec::new(),

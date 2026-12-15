@@ -2025,7 +2025,7 @@ fn keyboard_hits(c: &mut Canvas, t: &Theme, f: &Fonts, s: &State, enter: &str, o
 pub fn search(cx: &Ctx) -> Frame {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
     let m = &t.m;
-    let mut c = page(cx);
+    let mut c = long_page(cx);
     let mut out = Vec::new();
     let (at, cancel) = widgets::search_layout(t);
     let field = widgets::search_field(&mut c, t, f, at.x, at.w, at.y + at.h / 2.0, &s.search, l.pick(texts::search::HINT));
@@ -2034,28 +2034,51 @@ pub fn search(cx: &Ctx) -> Frame {
     // Under the button that clears it, which is pushed after.
     out.push(Hit { rect: field.text.rect, action: Action::Caret });
     let top = field.field.y + field.field.h + m.dp(12.0);
-    let kb_top = m.h as f32 - widgets::keyboard_height(t);
+    let mut bottom = top;
     if s.search.trim().is_empty() {
-        widgets::footnote(&mut c, t, f, top, l.pick(texts::search::HOW));
+        bottom = widgets::footnote(&mut c, t, f, top, l.pick(texts::search::HOW));
     } else {
         let found = search::find_on(&s.search, l, |screen| s.offers(screen));
         if found.is_empty() {
             let none = texts::search::none(l, s.search.trim());
-            widgets::list(&mut c, t, f, top, &[Row::new(&none).trail(Trail::None)]);
+            let list = widgets::list(&mut c, t, f, top, &[Row::new(&none).trail(Trail::None)]);
+            bottom = list.bottom;
         } else {
             let rows: Vec<Row> = found.iter().map(|e| Row::new(l.pick(e.title)).subtitle(l.pick(e.place))).collect();
             let list = widgets::list(&mut c, t, f, top, &rows);
-            // The keyboard covers what does not fit above it.
-            let shown = list.rows.iter().zip(&found).filter(|(r, _)| r.y + r.h <= kb_top);
-            out.extend(shown.map(|(&rect, e)| Hit { rect, action: Action::Open(e.screen) }));
+            let acts: Vec<Action> = found.iter().map(|e| Action::Open(e.screen)).collect();
+            out.extend(hits(&list.rows, &acts));
+            bottom = list.bottom;
         }
     }
+    // Leave the last result room to scroll above the keyboard held at the
+    // foot of the screen.
+    bottom += widgets::keyboard_height(t);
     let find = l.pick(texts::search::SEARCH);
-    keyboard_hits(&mut c, t, f, s, find, &mut out);
+    let h = widgets::keyboard_height(t) as u32;
+    let mut keys = Canvas::new(m.w, h);
+    let caps = widgets::keyboard(&mut keys, t, f, s.lang, 0.0, s.layer, &s.keys_held(), find, false);
+    let kb_top = m.h as f32 - h as f32;
+    let keyboard_hits: Vec<Hit> = caps
+        .into_iter()
+        .map(|(mut rect, cap)| {
+            rect.y += kb_top;
+            Hit { rect, action: Action::Type(cap) }
+        })
+        .collect();
     if let Some(rect) = field.clear {
         out.push(Hit { rect, action: Action::ClearSearch });
     }
-    Frame { back: false, header: false, caret: Some(field.caret), fields: vec![(Action::Caret, field.text)], ..Frame::new(t, c, out, find, 0.0) }
+    let canvas = fit(c, t, bottom);
+    Frame {
+        back: false,
+        header: false,
+        keyboard: Some(keys),
+        keyboard_hits,
+        caret: Some(field.caret),
+        fields: vec![(Action::Caret, field.text)],
+        ..Frame::new(t, canvas, out, find, 0.0)
+    }
 }
 
 /// Backing up: what to take, where it goes, and how.
@@ -5170,17 +5193,21 @@ pub fn file_search(cx: &Ctx) -> Frame {
         false,
     );
     let bottom = m.h as f32 - h as f32;
-    out.extend(caps.into_iter().map(|(mut rect, cap)| {
-        rect.y += bottom;
-        Hit {
-            rect,
-            action: Action::Type(cap),
-        }
-    }));
+    let keyboard_hits: Vec<Hit> = caps
+        .into_iter()
+        .map(|(mut rect, cap)| {
+            rect.y += bottom;
+            Hit {
+                rect,
+                action: Action::Type(cap),
+            }
+        })
+        .collect();
     Frame {
         header: false,
         rows,
         keyboard: Some(keys),
+        keyboard_hits,
         caret: Some(field.caret),
         ..Frame::new(t, c, out, l.pick(texts::files::SEARCH), top)
     }
