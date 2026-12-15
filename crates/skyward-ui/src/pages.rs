@@ -1,7 +1,7 @@
 use crate::app::{
     Action, AutoRoot, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, KernelSuEnd, Keys, LeftOut, LeftOutWhy, Log,
-    FirmwareDetail, FirmwareListing, Menu, Missing, Part, Pick, PkgListing, Place, Region, Rows,
+    FirmwareDetail, FirmwareListing, FirmwareSpeedState, Menu, Missing, Part, Pick, PkgListing, Place, Region, Rows,
     Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wipe,
     ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, SORT_KEYS, TARGETS, TIME_ZONES, UTC, USB_DRIVE, WIPES, installs, listed, slider_place, starting,
 };
@@ -94,6 +94,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::WallpaperImagePreview => wallpaper_image_preview(cx),
         Screen::Applications => applications(cx),
         Screen::Firmware => firmware(cx),
+        Screen::FirmwareServers => firmware_servers(cx),
         Screen::FirmwareDetail => firmware_detail(cx),
         Screen::ApplicationDetail => application_detail(cx),
         Screen::Root => root(cx),
@@ -3683,7 +3684,96 @@ pub fn firmware(cx: &Ctx) -> Frame {
         );
         y = widgets::footnote(&mut c, t, f, y, note);
     }
-    Frame::new(t, fit(c, t, y), out, l.among("官方包下载", "官方包下載", "Official package download"), top)
+    let mut frame = Frame::new(t, fit(c, t, y), out, l.among("官方包下载", "官方包下載", "Official package download"), top);
+    frame.button = Some((widgets::Glyph::Sliders, Action::FirmwareServers));
+    frame
+}
+
+/// Choosing and speed-testing the server official packages download from.
+pub fn firmware_servers(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let mut out = Vec::new();
+    let mut y = widgets::section_first(&mut c, t, f, top, l.among("官方包下载服务器", "官方包下載伺服器", "Official package download servers"));
+    let speeds: &[skyward_net::firmware::Speed] = match &s.firmware_speed {
+        FirmwareSpeedState::Done(speeds) => speeds,
+        _ => &[],
+    };
+    let current = if s.firmware_mirror.is_empty() {
+        l.among("自动测速", "自動測速", "Automatic speed test").to_string()
+    } else {
+        s.firmware_mirror.clone()
+    };
+    let facts = [(l.among("当前服务器", "目前伺服器", "Current server"), current)];
+    y = widgets::info_card(&mut c, t, f, y, &facts);
+    let mut rows: Vec<Row<'_>> = Vec::new();
+    let mut actions: Vec<Action> = Vec::new();
+    let titles: Vec<String> = std::iter::once(l.among("自动测速（推荐）", "自動測速（推薦）", "Automatic (recommended)").to_string())
+        .chain(skyward_net::firmware::MIRRORS.iter().map(|host| host.to_string()))
+        .collect();
+    let auto_sub = l.among(
+        "每次下载前先测速所有服务器，自动用最快的",
+        "每次下載前先測速所有伺服器，自動用最快的",
+        "Tests every server before each download and uses the fastest",
+    );
+    let mut subtitles: Vec<String> = vec![auto_sub.to_string()];
+    for host in skyward_net::firmware::MIRRORS {
+        let mut sub = if host.contains("aliyuncs") {
+            l.among("阿里云（海外备用）", "阿里雲（海外備用）", "Aliyun (overseas fallback)")
+        } else {
+            l.among("小米 CDN", "小米 CDN", "Xiaomi CDN")
+        }
+        .to_string();
+        if let Some(speed) = speeds.iter().find(|speed| speed.host == *host) {
+            if speed.bytes_per_second > 0 {
+                sub.push_str(&format!(" · {}/s", fmt::file_size(speed.bytes_per_second)));
+            } else {
+                sub.push_str(&format!(" · {}", l.among("测速失败", "測速失敗", "test failed")));
+            }
+        }
+        subtitles.push(sub);
+    }
+    let mut trail: Vec<Trail<'_>> = Vec::new();
+    trail.push(Trail::Check(s.firmware_mirror.is_empty()));
+    for host in skyward_net::firmware::MIRRORS {
+        trail.push(Trail::Check(s.firmware_mirror == *host));
+    }
+    let list_rows: Vec<Row<'_>> = titles
+        .iter()
+        .zip(&subtitles)
+        .zip(trail)
+        .map(|((title, sub), trail)| Row::new(title).subtitle(sub).trail(trail))
+        .collect();
+    rows.extend(list_rows);
+    actions.push(Action::FirmwareMirror(String::new()));
+    for host in skyward_net::firmware::MIRRORS {
+        actions.push(Action::FirmwareMirror((*host).to_string()));
+    }
+    let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &rows);
+    out.extend(hits(&list.rows, &actions));
+    y = list.bottom;
+    match &s.firmware_speed {
+        FirmwareSpeedState::Testing => {
+            let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.among("正在测速…", "正在測速…", "Testing…")).trail(Trail::None)]);
+            y = list.bottom;
+        }
+        other => {
+            let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.among("手动测速", "手動測速", "Test speed now")).trail(Trail::None)]);
+            out.extend(hits(&list.rows, &[Action::FirmwareSpeedTest]));
+            y = list.bottom;
+            if let FirmwareSpeedState::Failed(why) = other {
+                y = widgets::footnote(&mut c, t, f, y, why);
+            }
+        }
+    }
+    let note = l.among(
+        "手动选择某个服务器后，官方包下载固定优先使用它并持久保存；选择自动测速则每次下载前自动测试并选最快的。测速只读取每个服务器的一小段文件。",
+        "手動選擇某個伺服器後，官方包下載固定優先使用它並持久儲存；選擇自動測速則每次下載前自動測試並選最快的。測速只讀取每個伺服器的一小段檔案。",
+        "A server chosen here is kept and used first for official package downloads; automatic tests every server before each download and uses the fastest. A test reads only a small range from each server.",
+    );
+    y = widgets::footnote(&mut c, t, f, y + t.m.card_gap, note);
+    Frame::new(t, fit(c, t, y), out, l.among("下载服务器设置", "下載伺服器設定", "Download servers"), top)
 }
 
 /// One version's page: what the phone and version are, the full recovery

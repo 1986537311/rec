@@ -76,6 +76,9 @@ pub struct Settings {
     pub install: Install,
     pub backup: Backup,
     pub logs: Logs,
+    /// The host chosen for official package downloads; empty means test
+    /// the mirrors before each download and use the fastest.
+    pub firmware_mirror: String,
 }
 
 /// The install page's options.
@@ -173,6 +176,7 @@ impl Settings {
                 verify: state.verify,
             },
             logs: Logs { skipped: names(&state.logs.map(|on| !on), &LOGS), to: LOG_PLACES[state.logs_to].to_string() },
+            firmware_mirror: state.firmware_mirror.clone(),
         }
     }
 
@@ -244,6 +248,11 @@ impl Settings {
         if let Some(at) = LOG_PLACES.iter().position(|place| *place == self.logs.to) {
             state.logs_to = at;
         }
+        state.firmware_mirror = if self.firmware_mirror.is_empty() || skyward_net::firmware::MIRRORS.contains(&self.firmware_mirror.as_str()) {
+            self.firmware_mirror.clone()
+        } else {
+            String::new()
+        };
     }
 }
 

@@ -386,6 +386,11 @@ pub struct State {
     pub pkg_saved: Option<(String, u64)>,
     /// The recovery packages the firmware site lists for this phone.
     pub firmware: FirmwareListing,
+    /// The server chosen for official package downloads: empty for
+    /// automatic speed testing, or a host name.
+    pub firmware_mirror: String,
+    /// The manual speed test's latest result.
+    pub firmware_speed: FirmwareSpeedState,
     /// The recovery package whose version page is open, and how far
     /// reading that page has come.
     pub firmware_selected: Option<skyward_net::firmware::Rom>,
@@ -554,6 +559,8 @@ impl Default for State {
             pkg_job: None,
             pkg_saved: None,
             firmware: FirmwareListing::default(),
+            firmware_mirror: String::new(),
+            firmware_speed: FirmwareSpeedState::default(),
             firmware_selected: None,
             firmware_detail: FirmwareDetail::default(),
         }

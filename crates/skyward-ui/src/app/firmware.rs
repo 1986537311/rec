@@ -3,7 +3,7 @@
 //! downloading it into internal storage.
 
 use super::*;
-use skyward_net::firmware::{Recovery, Rom};
+use skyward_net::firmware::{Recovery, Rom, Speed};
 
 /// How far reading the list of recovery packages has come.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -14,6 +14,16 @@ pub enum FirmwareListing {
     /// The site could not be asked, or its answer not read: why.
     Failed(String),
     Ready(Vec<Rom>),
+}
+
+/// How far a manual speed test of the download servers has come.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum FirmwareSpeedState {
+    #[default]
+    Idle,
+    Testing,
+    Done(Vec<Speed>),
+    Failed(String),
 }
 
 /// How far reading one recovery package's own page has come.
@@ -34,6 +44,17 @@ impl App {
             Err(why) => FirmwareListing::Failed(why),
         };
         if self.screen() == Screen::Firmware {
+            self.refresh();
+        }
+    }
+
+    /// What the manual speed test of the download servers gave.
+    pub fn firmware_speed_tested(&mut self, answer: Result<Vec<Speed>, String>) {
+        self.state.firmware_speed = match answer {
+            Ok(speeds) => FirmwareSpeedState::Done(speeds),
+            Err(why) => FirmwareSpeedState::Failed(why),
+        };
+        if self.screen() == Screen::FirmwareServers {
             self.refresh();
         }
     }

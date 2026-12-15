@@ -213,6 +213,9 @@ pub enum Screen {
     /// The official recovery packages the firmware site lists for this
     /// phone, and downloading one into internal storage.
     Firmware,
+    /// Choosing and speed-testing the server official recovery packages
+    /// download from.
+    FirmwareServers,
     /// One official recovery package's version page: what it holds and
     /// downloading it.
     FirmwareDetail,
@@ -614,6 +617,13 @@ pub enum Action {
     StopPackageDownload,
     /// Install the package downloaded from the site.
     InstallPackage,
+    /// Open the download server settings of the official packages page.
+    FirmwareServers,
+    /// Use this server for official package downloads; empty for automatic
+    /// speed testing before each download.
+    FirmwareMirror(String),
+    /// Test the speed of every download server now.
+    FirmwareSpeedTest,
     /// Read the recovery packages the firmware site lists for this phone
     /// again.
     FirmwareReload,
@@ -1006,6 +1016,10 @@ pub enum Effect {
     /// Read the recovery package the version page at `page` holds,
     /// telling what it answered with [`App::firmware_read`].
     ReadFirmware { page: String },
+    /// Test the speed of the download servers for the recovery package
+    /// page at `page`, telling what it found with
+    /// [`App::firmware_speed_tested`].
+    ProbeFirmware { page: String },
     /// Download the recovery package whose version page is at `page`,
     /// into Download in internal storage, telling how it goes with
     /// [`App::package_progress`] and [`App::package_ended`].

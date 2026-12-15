@@ -6,12 +6,46 @@ use anyhow::{bail, ensure, Context, Result};
 use base64::Engine;
 use serde::Deserialize;
 use serde_json::Value;
+use std::io::Read;
 
 /// The site the recovery packages are listed from.
 pub const BASE: &str = "https://xmfirmwareupdater.com";
 
 /// What the site is asked as: it serves any browser string.
 const UA: &str = "Mozilla/5.0 (Linux; Android 17; myron) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
+
+/// The download hosts a recovery package can be fetched from, the ones
+/// tried first ahead of any the redirect names.
+pub const MIRRORS: &[&str] = &[
+    "cdnorg.d.miui.com",
+    "bn.d.miui.com",
+    "bigota.d.miui.com",
+    "hugeota.d.miui.com",
+    "bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com",
+];
+
+/// How much of a file a speed test reads.
+const PROBE_BYTES: u64 = 128 * 1024;
+
+/// How fast one mirror was, or why it could not be asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Speed {
+    pub host: String,
+    pub bytes_per_second: u64,
+    pub error: Option<String>,
+}
+
+/// The host a URL names.
+pub fn host_of(url: &str) -> &str {
+    url.split("://").nth(1).and_then(|rest| rest.split('/').next()).unwrap_or(url)
+}
+
+/// A URL to the same file on the host named `host`.
+pub fn on_host(url: &str, host: &str) -> Option<String> {
+    let (_, rest) = url.split_once("://")?;
+    let (_, path) = rest.split_once('/')?;
+    Some(format!("https://{host}/{path}"))
+}
 
 /// One full recovery package listed for the phone.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,7 +112,7 @@ fn fast_urls(urls: Vec<String>) -> Vec<String> {
     }
     let mut out = Vec::new();
     if let Some(path) = &path {
-        for host in ["bn.d.miui.com", "cdnorg.d.miui.com"] {
+        for host in MIRRORS {
             let candidate = format!("https://{host}{path}");
             if !out.contains(&candidate) {
                 out.push(candidate);
@@ -276,6 +310,59 @@ pub fn resolve(agent: &ureq::Agent, page_href: &str) -> Result<Target> {
     bail!("{url} answered {status}: {}", body.chars().take(160).collect::<String>())
 }
 
+/// Read a small range of each address in turn and time it: the speed of
+/// every mirror, failed ones saying why. One that takes too long is left.
+pub fn speed_test(agent: &ureq::Agent, urls: &[String]) -> Vec<Speed> {
+    let mut out = Vec::new();
+    for url in urls {
+        let host = host_of(url).to_string();
+        if out.iter().any(|held: &Speed| held.host == host) {
+            continue;
+        }
+        let speed = match probe(agent, url) {
+            Ok(rate) => Speed { host, bytes_per_second: rate, error: None },
+            Err(e) => Speed { host, bytes_per_second: 0, error: Some(format!("{e:#}")) },
+        };
+        out.push(speed);
+    }
+    out
+}
+
+/// The fastest address of `urls`, where any answered at all.
+pub fn fastest(agent: &ureq::Agent, urls: &[String]) -> Option<String> {
+    let tested = speed_test(agent, urls);
+    let best = tested.iter().filter(|s| s.error.is_none() && s.bytes_per_second > 0).max_by_key(|s| s.bytes_per_second)?;
+    urls.iter().find(|url| host_of(url) == best.host).cloned()
+}
+
+fn probe(agent: &ureq::Agent, url: &str) -> Result<u64> {
+    let start = std::time::Instant::now();
+    let mut response = agent
+        .get(url)
+        .header("User-Agent", UA)
+        .header("Connection", "close")
+        .header("Range", format!("bytes=0-{}", PROBE_BYTES - 1))
+        .config()
+        .timeout_per_read(Some(std::time::Duration::from_secs(3)))
+        .build()
+        .call()
+        .with_context(|| format!("probe {url}"))?;
+    let status = response.status();
+    if !(status.is_success() || status.as_u16() == 206) {
+        bail!("{url} answered {status}");
+    }
+    let mut got = Vec::new();
+    let outcome = response.body_mut().with_config().limit(PROBE_BYTES).reader().take(PROBE_BYTES).read_to_end(&mut got);
+    let elapsed = start.elapsed().as_secs_f64().max(0.001);
+    if let Err(e) = outcome
+        && got.len() < 16 * 1024
+    {
+        return Err(e).with_context(|| format!("read {url}"));
+    }
+    ensure!(got.len() >= 16 * 1024, "the server sent too little of {url}");
+    Ok((got.len() as f64 / elapsed) as u64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -314,9 +401,11 @@ mod tests {
         assert_eq!(target.size, 10249390666);
         assert_eq!(target.version, "OS4.0.8.0.XPMCNXM");
         assert_eq!(target.codename, "myron");
-        assert_eq!(target.urls.len(), 2);
-        assert!(target.urls[0].starts_with("https://bn.d.miui.com/OS4.0.8.0.XPMCNXM/"));
-        assert_eq!(target.urls[1], "https://cdnorg.d.miui.com/OS4.0.8.0.XPMCNXM/a.zip");
+        assert_eq!(target.urls.len(), 5);
+        assert!(target.urls[0].starts_with("https://cdnorg.d.miui.com/OS4.0.8.0.XPMCNXM/"));
+        assert!(target.urls[1].starts_with("https://bn.d.miui.com/OS4.0.8.0.XPMCNXM/"));
+        assert_eq!(on_host(&target.urls[0], "bn.d.miui.com").as_deref(), Some("https://bn.d.miui.com/OS4.0.8.0.XPMCNXM/a.zip"));
+        assert_eq!(host_of(&target.urls[0]), "cdnorg.d.miui.com");
         assert!(target_from_location("https://dl.xmfirmwareupdater.com/").is_err());
         let bad = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(r#"{"f":"../a.zip","s":1,"u":["https://x/"]}"#);
         assert!(target_from_location(&format!("https://dl.xmfirmwareupdater.com/#{bad}")).is_err());

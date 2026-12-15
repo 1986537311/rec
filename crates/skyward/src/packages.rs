@@ -41,15 +41,19 @@ pub enum Task {
     ListFirmware { codename: String },
     /// Resolve and download the recovery package whose version page is
     /// at `page`, into `dir` under `rel_dir`.
-    DownloadFirmware { page: String, dir: PathBuf, rel_dir: String },
+    DownloadFirmware { page: String, dir: PathBuf, rel_dir: String, mirror: Option<String> },
     /// Read the recovery package the version page at `page` holds.
     ReadFirmware { page: String },
+    /// Speed-test the servers the recovery package at `page` downloads
+    /// from.
+    ProbeFirmware { page: String },
 }
 
 pub enum Event {
     Listed(Result<Vec<Entry>, String>),
     FirmwareListed(Result<Vec<firmware::Rom>, String>),
     FirmwareRead { page: String, answer: Result<firmware::Recovery, String> },
+    FirmwareSpeeds(Result<Vec<firmware::Speed>, String>),
     /// How far the download has come, and how fast it goes, in bytes a
     /// second.
     Progress(Progress, u64),
@@ -99,13 +103,17 @@ impl Worker {
                     let answer = list_firmware(&servers, &codename, &stopping, &using).map_err(|e| format!("{e:#}"));
                     tell(Event::FirmwareListed(answer));
                 }
-                Task::DownloadFirmware { page, dir, rel_dir } => {
-                    let (end, saved) = download_firmware(&servers, &page, &dir, &rel_dir, &stopping, &using, &tell);
+                Task::DownloadFirmware { page, dir, rel_dir, mirror } => {
+                    let (end, saved) = download_firmware(&servers, &page, &dir, &rel_dir, mirror.as_deref(), &stopping, &using, &tell);
                     tell(Event::Ended(end, saved));
                 }
                 Task::ReadFirmware { page } => {
                     let answer = read_firmware(&servers, &page, &stopping, &using).map_err(|e| format!("{e:#}"));
                     tell(Event::FirmwareRead { page, answer });
+                }
+                Task::ProbeFirmware { page } => {
+                    let answer = probe_firmware(&servers, &page, &stopping, &using).map_err(|e| format!("{e:#}"));
+                    tell(Event::FirmwareSpeeds(answer));
                 }
             }
         })?;
@@ -297,6 +305,29 @@ fn read_firmware(servers: &Servers, page: &str, stop: &AtomicBool, using: &Mutex
     }
 }
 
+/// Resolve the package at `page` and speed-test every mirror it can come
+/// from.
+fn probe_firmware(servers: &Servers, page: &str, stop: &AtomicBool, using: &Mutex<Option<ureq::Agent>>) -> Result<Vec<firmware::Speed>> {
+    let mut tried = 0;
+    loop {
+        let a = http::agent(servers.clone());
+        *using.lock().expect("the agent is not held by a thread that panicked") = Some(a.clone());
+        match firmware::resolve(&a, page) {
+            Ok(target) => {
+                let speeds = firmware::speed_test(&a, &target.urls);
+                return Ok(speeds);
+            }
+            Err(e) => {
+                let _ = skyward_sys::kmsg(&format!("resolving {page} to test its servers: {e:#}"));
+                tried += 1;
+                if tried >= TRIES || !wait(stop) {
+                    return Err(e);
+                }
+            }
+        }
+    }
+}
+
 /// Resolve and download the recovery package whose version page is at
 /// `page`, into `dir`, telling how it came. A redirect link is asked for
 /// afresh on every try: the address it hands out runs out.
@@ -306,6 +337,7 @@ fn download_firmware(
     page: &str,
     dir: &std::path::Path,
     rel_dir: &str,
+    mirror: Option<&str>,
     stop: &AtomicBool,
     using: &Mutex<Option<ureq::Agent>>,
     tell: &dyn Fn(Event),
@@ -338,10 +370,20 @@ fn download_firmware(
         }
         let dest = dir.join(&target.name);
         let rel = if rel_dir.is_empty() { target.name.clone() } else { format!("{rel_dir}/{}", target.name) };
+        let mut urls = target.urls.clone();
+        if let Some(host) = mirror {
+            if let Some(at) = urls.iter().position(|url| firmware::host_of(url) == host) {
+                urls.rotate_left(at);
+            }
+        } else if let Some(fast) = firmware::fastest(&a, &target.urls)
+            && let Some(at) = urls.iter().position(|url| *url == fast)
+        {
+            urls.rotate_left(at);
+        }
         let mut came = None::<u64>;
         let mut gained = false;
         let mut last_error = None;
-        for url in &target.urls {
+        for url in &urls {
             if stop.load(Ordering::Relaxed) {
                 return (End::Stopped, None);
             }

@@ -1013,6 +1013,28 @@ impl App {
                 let (path, size) = self.state.pkg_saved.clone().expect("only a package downloaded is offered to install");
                 return self.install_file(Place::Storage, path, size, now);
             }
+            Action::FirmwareServers => {
+                self.open(Screen::FirmwareServers);
+                self.refresh();
+            }
+            Action::FirmwareMirror(host) => {
+                self.state.firmware_mirror = host;
+                self.refresh();
+            }
+            Action::FirmwareSpeedTest => {
+                if !self.state.online() {
+                    self.open(Screen::Wlan);
+                    return self.arrive_at(Screen::Wlan);
+                }
+                let page = match &self.state.firmware {
+                    FirmwareListing::Ready(entries) => entries.first().map(|r| r.href.clone()),
+                    _ => None,
+                };
+                let Some(page) = page else { return Vec::new() };
+                self.state.firmware_speed = FirmwareSpeedState::Testing;
+                self.refresh();
+                return vec![Effect::ProbeFirmware { page }];
+            }
             Action::FirmwareReload => {
                 if !self.state.online() {
                     self.open(Screen::Wlan);

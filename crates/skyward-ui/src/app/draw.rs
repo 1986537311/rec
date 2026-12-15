@@ -950,6 +950,7 @@ mod tests {
             Screen::WallpaperImagePreview,
             Screen::Files,
             Screen::Firmware,
+            Screen::FirmwareServers,
             Screen::FirmwareDetail,
             Screen::Terminal,
             Screen::Language,

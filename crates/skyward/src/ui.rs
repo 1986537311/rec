@@ -3055,6 +3055,18 @@ impl Pages<'_> {
                     self.app.firmware_listed(answer);
                     listed = true;
                 }
+                packages::Event::FirmwareSpeeds(answer) => {
+                    match &answer {
+                        Ok(speeds) => {
+                            let _ = skyward_sys::kmsg(&format!("the firmware servers were speed-tested: {} mirrors", speeds.len()));
+                        }
+                        Err(why) => {
+                            let _ = skyward_sys::kmsg(&format!("the firmware server speed test failed: {why}"));
+                        }
+                    }
+                    self.app.firmware_speed_tested(answer);
+                    listed = true;
+                }
                 packages::Event::FirmwareRead { page, answer } => {
                     match &answer {
                         Ok(rec) => {
@@ -3088,7 +3100,7 @@ impl Pages<'_> {
                     self.app.package_ended(end, rel, now);
                     fetched = true;
                 }
-                packages::Event::Listed(_) | packages::Event::FirmwareListed(_) | packages::Event::FirmwareRead { .. } => unreachable!("a download lists nothing"),
+                packages::Event::Listed(_) | packages::Event::FirmwareListed(_) | packages::Event::FirmwareRead { .. } | packages::Event::FirmwareSpeeds(_) => unreachable!("a download lists nothing"),
             }
         }
         if fetched {
@@ -3822,6 +3834,17 @@ impl Pages<'_> {
                     self.pkg_lister = Some(packages::Worker::start(packages::Task::ListFirmware { codename }, self.servers.clone())?);
                 }
             }
+            Effect::ProbeFirmware { page } => {
+                if let Some(asking) = self.pkg_lister.take() {
+                    asking.stop();
+                }
+                if !self.app.state.online() {
+                    self.app.firmware_speed_tested(Err("join a network first".into()));
+                } else {
+                    skyward_sys::kmsg(&format!("testing the recovery package servers for {page}"))?;
+                    self.pkg_lister = Some(packages::Worker::start(packages::Task::ProbeFirmware { page }, self.servers.clone())?);
+                }
+            }
             Effect::ReadFirmware { page } => {
                 if let Some(asking) = self.pkg_lister.take() {
                     asking.stop();
@@ -3837,7 +3860,8 @@ impl Pages<'_> {
                 ensure!(self.pkg_loader.is_none(), "a package is being downloaded already");
                 skyward_sys::kmsg(&format!("downloading the recovery package at {page}"))?;
                 let dir = in_place(Place::Storage, "Download");
-                let task = packages::Task::DownloadFirmware { page, dir, rel_dir: "Download".into() };
+                let mirror = (!self.app.state.firmware_mirror.is_empty()).then(|| self.app.state.firmware_mirror.clone());
+                let task = packages::Task::DownloadFirmware { page, dir, rel_dir: "Download".into(), mirror };
                 self.pkg_loader = Some(packages::Worker::start(task, self.servers.clone())?);
             }
             // Logs that cannot be saved are the page's to report;
