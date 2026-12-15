@@ -1092,6 +1092,7 @@ how = "Type the name of a feature or partition, such as backup to find Backup."
 none = "Nothing found for “{typed}”"
 # The keyboard's key that searches, and the page's name.
 search = "Search"
+official_packages = "Official packages"
 # Where a page found is, under its name.
 in_about = "Settings > About phone"
 in_specs = "Settings > About phone > All specs"
@@ -1137,6 +1138,9 @@ skyward_update = "update upgrade release github"
 specs = "specs"
 license = "license agpl"
 fonts = "font misans kirkmono"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 # The backup page: what to take, where it goes, and how.
 [backup]

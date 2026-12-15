@@ -965,6 +965,7 @@ hint = "Szukaj funkcji i partycji"
 how = "Wpisz nazwę funkcji lub partycji, na przykład kopia, aby znaleźć stronę „Kopia zapasowa”."
 none = "Nic nie znaleziono dla „{typed}”"
 search = "Szukaj"
+official_packages = "Pakiety oficjalne"
 in_about = "Ustawienia > O telefonie"
 in_specs = "Ustawienia > O telefonie > Wszystkie parametry"
 
@@ -1004,6 +1005,9 @@ skyward_update = "aktualizacja wydanie pobierz"
 specs = "wszystkie parametry specyfikacja"
 license = "licencje licencja"
 fonts = "czcionki czcionka interfejsu"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "Zawartość"

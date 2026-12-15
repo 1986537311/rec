@@ -947,6 +947,7 @@ hint = "Özellik ve bölüm ara"
 how = "Bir özelliğin veya bölümün adını yazın; örneğin “Yedekle” sayfasını bulmak için yedek yazın."
 none = "“{typed}” için sonuç bulunamadı"
 search = "Ara"
+official_packages = "Resmi paketler"
 in_about = "Ayarlar > Telefon hakkında"
 in_specs = "Ayarlar > Telefon hakkında > Tüm özellikler"
 
@@ -986,6 +987,9 @@ skyward_update = "guncelleme guncelle yukselt surum indir"
 specs = "ozellikler donanim bilgi"
 license = "lisans acik kaynak"
 fonts = "yazi tipi arayuz"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "İçerik"

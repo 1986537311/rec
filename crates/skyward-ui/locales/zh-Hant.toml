@@ -938,6 +938,7 @@ hint = "搜尋功能與分割區"
 how = "輸入功能或分割區名稱，支援英文和漢語拼音的全拼與首字母，例如輸入 bf 可找到「備份」。"
 none = "找不到「{typed}」"
 search = "搜尋"
+official_packages = "官方包下載"
 in_about = "設定 > 關於手機"
 in_specs = "設定 > 關於手機 > 全部規格與資訊"
 
@@ -977,6 +978,9 @@ skyward_update = "skywardgengxin skywardgx shengji xiazai"
 specs = "quanbucanshuyuxinxi qbcsyxx canshu"
 license = "kaiyuanxuke kyxk"
 fonts = "jiemianziti jmzt ziti dengkuan"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "備份內容"

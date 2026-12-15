@@ -938,6 +938,7 @@ hint = "機能やパーティションを検索"
 how = "機能やパーティションの名前をローマ字で入力します。たとえば bakkuappu と入力すると「バックアップ」が見つかります。"
 none = "「{typed}」は見つかりませんでした"
 search = "検索"
+official_packages = "公式パッケージ"
 in_about = "設定 > デバイス情報"
 in_specs = "設定 > デバイス情報 > すべての仕様"
 
@@ -977,6 +978,9 @@ skyward_update = "skywardappudeto appudeto koushin saishin"
 specs = "shiyou supekku subetenoshiyou"
 license = "raisensu opunsosu"
 fonts = "fonto shotai toufuku"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "バックアップ内容"

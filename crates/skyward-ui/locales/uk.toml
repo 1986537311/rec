@@ -965,6 +965,7 @@ hint = "Пошук функцій і розділів"
 how = "Введіть назву функції або розділу латинськими літерами, наприклад rezerv, щоб знайти «Резервне копіювання»."
 none = "За запитом «{typed}» нічого не знайдено"
 search = "Пошук"
+official_packages = "Офіційні пакети"
 in_about = "Налаштування > Про телефон"
 in_specs = "Налаштування > Про телефон > Усі характеристики"
 
@@ -1004,6 +1005,9 @@ skyward_update = "onovlennia versiia vypusk"
 specs = "kharakterystyky parametry"
 license = "litsenziia litsenzii"
 fonts = "shryft shryfty"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "Вміст"

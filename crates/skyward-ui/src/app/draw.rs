@@ -767,7 +767,10 @@ impl App {
             self.draw_rows(f, info, morph.scroll - rise, morph.scroll - rise + m.h as f32);
         }
         let frame = self.frame.as_ref().expect("rendered above");
-        out.fill_rect(0.0, 0.0, out.w as f32, out.h as f32, frame.bg);
+        let wallpaper_on = self.state.wallpaper.is_some();
+        if !wallpaper_on {
+            out.fill_rect(0.0, 0.0, out.w as f32, out.h as f32, frame.bg);
+        }
         if morph.into {
             // The search page's keyboard and what it shows under its
             // field, from its frame; that comes in once the bar is nearly
@@ -784,7 +787,12 @@ impl App {
         } else {
             // The home page under its bar comes down with it.
             let below = m.content_top + m.search_h;
-            out.put_rows(&frame.canvas, below.floor() as i32, frame.canvas.h as i32, (below - morph.scroll + rise).floor() as i32);
+            let y = (below - morph.scroll + rise).floor() as i32;
+            if wallpaper_on {
+                out.overlay_rows(&frame.canvas, below.floor() as i32, frame.canvas.h as i32, y);
+            } else {
+                out.put_rows(&frame.canvas, below.floor() as i32, frame.canvas.h as i32, y);
+            }
         }
         let title = morph.title.get_or_insert_with(|| Blurs::new(widgets::big_title(&t, f, pages::HOME_TITLE)));
         let level = (1.0 - q / MORPH_TITLE_GONE).clamp(0.0, 1.0);

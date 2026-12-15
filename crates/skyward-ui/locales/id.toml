@@ -938,6 +938,7 @@ hint = "Telusuri fitur dan partisi"
 how = "Ketik nama fitur atau partisi, misalnya cadangkan untuk menemukan Cadangkan."
 none = "Tidak ada hasil untuk “{typed}”"
 search = "Telusuri"
+official_packages = "Paket resmi"
 in_about = "Setelan > Tentang ponsel"
 in_specs = "Setelan > Tentang ponsel > Semua spesifikasi"
 
@@ -977,6 +978,9 @@ skyward_update = "pembaruan perbarui versi rilis unduh"
 specs = "spesifikasi spek semua"
 license = "lisensi sumber terbuka"
 fonts = "huruf antarmuka tampilan"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "Isi"

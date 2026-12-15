@@ -938,6 +938,7 @@ hint = "搜索功能与分区"
 how = "输入功能或分区名称，支持拼音全拼和首字母，例如输入 bf 可找到「备份」。"
 none = "未找到\"{typed}\""
 search = "搜索"
+official_packages = "官方包下载"
 in_about = "设置 > 关于本机"
 in_specs = "设置 > 关于本机 > 全部参数与信息"
 
@@ -977,6 +978,9 @@ skyward_update = "skywardgengxin skywardgx shengji xiazai"
 specs = "quanbucanshuyuxinxi qbcsyxx canshu"
 license = "kaiyuanxuke kyxk"
 fonts = "jiemianziti jmzt ziti dengkuan"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "备份内容"

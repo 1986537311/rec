@@ -956,6 +956,7 @@ hint = "Pesquisar recursos e partições"
 how = "Digite o nome de um recurso ou de uma partição, como restaurar para encontrar “Restaurar”."
 none = "Nada encontrado para “{typed}”"
 search = "Pesquisar"
+official_packages = "Pacotes oficiais"
 in_about = "Configurações > Sobre o telefone"
 in_specs = "Configurações > Sobre o telefone > Todas as especificações"
 
@@ -995,6 +996,9 @@ skyward_update = "atualizar atualizacao versao baixar"
 specs = "especificacoes detalhes hardware"
 license = "licenca licencas codigo aberto"
 fonts = "fonte fontes tipografia"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "Conteúdo"

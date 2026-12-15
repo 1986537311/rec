@@ -956,6 +956,7 @@ hint = "Cerca funzioni e partizioni"
 how = "Digita il nome di una funzione o di una partizione, ad esempio backup per trovare “Backup”."
 none = "Nessun risultato per “{typed}”"
 search = "Cerca"
+official_packages = "Pacchetti ufficiali"
 in_about = "Impostazioni > Info sul telefono"
 in_specs = "Impostazioni > Info sul telefono > Tutte le specifiche"
 
@@ -995,6 +996,9 @@ skyward_update = "aggiornamento aggiorna versione scarica"
 specs = "specifiche caratteristiche processore batteria"
 license = "licenza licenze codice aperto"
 fonts = "carattere caratteri tipo"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "Contenuto"

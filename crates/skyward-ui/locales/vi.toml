@@ -947,6 +947,7 @@ hint = "Tìm tính năng và phân vùng"
 how = "Nhập tên tính năng hoặc phân vùng, chẳng hạn saoluu để tìm Sao lưu."
 none = "Không tìm thấy gì cho “{typed}”"
 search = "Tìm kiếm"
+official_packages = "Gói chính thức"
 in_about = "Cài đặt > Về điện thoại"
 in_specs = "Cài đặt > Về điện thoại > Tất cả thông số"
 
@@ -986,6 +987,9 @@ skyward_update = "capnhat cap nhat nangcap taixuong"
 specs = "thongso thong so tatca"
 license = "giayphep giay phep nguonmo"
 fonts = "phongchu phong chu"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "Nội dung"

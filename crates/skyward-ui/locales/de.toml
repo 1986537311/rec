@@ -947,6 +947,7 @@ hint = "Funktionen und Partitionen suchen"
 how = "Gib den Namen einer Funktion oder Partition ein, etwa sichern, um „Sichern“ zu finden."
 none = "Nichts gefunden für „{typed}“"
 search = "Suchen"
+official_packages = "Offizielle Pakete"
 in_about = "Einstellungen > Über das Telefon"
 in_specs = "Einstellungen > Über das Telefon > Alle Spezifikationen"
 
@@ -986,6 +987,9 @@ skyward_update = "aktualisieren aktualisierung herunterladen"
 specs = "spezifikationen prozessor akku speicher"
 license = "lizenz lizenzen quelloffen"
 fonts = "schrift schriftart schriftarten"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "Inhalt"

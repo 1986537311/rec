@@ -965,6 +965,7 @@ hint = "Поиск функций и разделов"
 how = "Введите название функции или раздела латинскими буквами, например bekap, чтобы найти «Резервная копия»."
 none = "По запросу «{typed}» ничего не найдено"
 search = "Поиск"
+official_packages = "Официальные пакеты"
 in_about = "Настройки > О телефоне"
 in_specs = "Настройки > О телефоне > Все параметры"
 
@@ -1004,6 +1005,9 @@ skyward_update = "obnovlenie versiya vypusk"
 specs = "parametry kharakteristiki"
 license = "litsenziya licenziya"
 fonts = "shrift shrifty"
+app_management = "app applications management yingyong guanli"
+wallpaper_appearance = "wallpaper appearance bizhi waiguan"
+official_packages = "official package firmware recovery rom kashuabao shuajibao guanfangbao"
 
 [backup]
 contents = "Содержимое"

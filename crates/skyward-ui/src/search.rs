@@ -63,6 +63,8 @@ pub const ENTRIES: &[Entry] = &[
     entry(page::FILESYSTEMS, ADVANCED, Screen::Filesystems, keys::FILESYSTEMS),
     entry(page::LOGS, ADVANCED, Screen::Logs, keys::LOGS),
     entry(page::UPDATE, ADVANCED, Screen::Update, keys::UPDATE),
+    entry(texts::app_management::TITLE, ADVANCED, Screen::Applications, keys::APP_MANAGEMENT),
+    entry(texts::search::OFFICIAL_PACKAGES, ADVANCED, Screen::Firmware, keys::OFFICIAL_PACKAGES),
     entry(SETTINGS, HOME, Screen::Settings, keys::SETTINGS),
     entry(texts::settings::DARK_MODE, SETTINGS, Screen::Settings, keys::DARK_MODE),
     entry(texts::settings::SCREEN_BRIGHTNESS, SETTINGS, Screen::Settings, keys::BRIGHTNESS),
@@ -73,6 +75,7 @@ pub const ENTRIES: &[Entry] = &[
     entry(texts::settings::ADB, SETTINGS, Screen::Settings, keys::ADB),
     entry(page::LANGUAGE, SETTINGS, Screen::Language, keys::LANGUAGE),
     entry(page::TIME_ZONE, SETTINGS, Screen::TimeZone, keys::TIME_ZONE),
+    entry(texts::appearance::TITLE, SETTINGS, Screen::WallpaperAppearance, keys::WALLPAPER_APPEARANCE),
     // After the settings: in some languages its title holds their name,
     // and whoever types that name looks for them.
     entry(texts::wipe::RESET, page::WIPE, Screen::FactoryReset, keys::FACTORY_RESET),
