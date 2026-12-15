@@ -1297,6 +1297,41 @@ pub fn run(cfg: &DeviceConfig, programs: &[Service], font: &Path, mono: &Path, k
 /// next: the panel and what is drawn on it, what the phone tells of
 /// itself, the request from misc, and the work under way, each on a thread
 /// of its own.
+/// Frame timings gathered since the last summary written to the kernel log.
+struct FrameStat {
+    since: Instant,
+    frames: u32,
+    compose_sum: u128,
+    compose_max: u64,
+    present_sum: u128,
+    present_max: u64,
+    copy_sum: u128,
+    copy_max: u64,
+    wait_sum: u128,
+    wait_max: u64,
+}
+
+impl FrameStat {
+    fn new() -> FrameStat {
+        FrameStat {
+            since: Instant::now(),
+            frames: 0,
+            compose_sum: 0,
+            compose_max: 0,
+            present_sum: 0,
+            present_max: 0,
+            copy_sum: 0,
+            copy_max: 0,
+            wait_sum: 0,
+            wait_max: 0,
+        }
+    }
+
+    fn reset(&mut self) {
+        *self = FrameStat::new();
+    }
+}
+
 struct Pages<'a> {
     cfg: &'a DeviceConfig,
     /// The phone's own programs that the recovery keeps running.
@@ -1325,6 +1360,8 @@ struct Pages<'a> {
     /// Keeps the file of the WLAN networks joined as the settings' is kept.
     networks: Keeper<SavedNetworks>,
     shown_clock: String,
+    /// The frame timings since the last summary in the kernel log.
+    frame_stat: FrameStat,
     /// The page shown first, until it has been told it shows.
     arriving: Option<Incoming>,
     /// The readings are taken again on a thread of their own; those taken
@@ -1685,6 +1722,7 @@ impl<'a> Pages<'a> {
             keeper,
             networks,
             shown_clock: String::new(),
+            frame_stat: FrameStat::new(),
             arriving: Some(Incoming::Arrived),
             readings,
             read_at,
@@ -2085,18 +2123,44 @@ impl<'a> Pages<'a> {
                 }
                 let t0 = Instant::now();
                 self.app.compose(&mut self.screen, &self.fonts, &self.info, &self.shown_clock, now);
-                let composed = t0.elapsed().as_millis();
+                let composed = t0.elapsed().as_micros() as u64;
                 let p0 = Instant::now();
                 self.surface.present(&self.screen)?;
-                let presented = p0.elapsed().as_millis();
-                eprintln!(
-                    "frame {:?} in {} ms (compose {} ms, present {} ms, {} Hz)",
-                    self.app.screen(),
-                    t0.elapsed().as_millis(),
-                    composed,
-                    presented,
-                    self.surface.refresh_hz()
-                );
+                let presented = p0.elapsed().as_micros() as u64;
+                let (copy, wait) = (self.surface.last_copy_us(), self.surface.last_wait_us());
+                let panel = self.surface.output_line();
+                let screen = self.app.screen();
+                let st = &mut self.frame_stat;
+                st.frames += 1;
+                st.compose_sum += composed as u128;
+                st.compose_max = st.compose_max.max(composed);
+                st.present_sum += presented as u128;
+                st.present_max = st.present_max.max(presented);
+                st.copy_sum += copy as u128;
+                st.copy_max = st.copy_max.max(copy);
+                st.wait_sum += wait as u128;
+                st.wait_max = st.wait_max.max(wait);
+                let elapsed_ms = st.since.elapsed().as_millis().max(1);
+                if elapsed_ms >= 1000 {
+                    let n = st.frames as f64;
+                    let fps = n * 1000.0 / elapsed_ms as f64;
+                    let avg = |sum: u128| sum as f64 / n / 1000.0;
+                    let msg = format!(
+                        "frame {:?}: {fps:.1} fps, {panel}, {} frames in {elapsed_ms} ms | compose avg {:.2} max {:.2} ms | present avg {:.2} max {:.2} ms | copy avg {:.2} max {:.2} ms | flip-wait avg {:.2} max {:.2} ms",
+                        screen,
+                        st.frames,
+                        avg(st.compose_sum),
+                        st.compose_max as f64 / 1000.0,
+                        avg(st.present_sum),
+                        st.present_max as f64 / 1000.0,
+                        avg(st.copy_sum),
+                        st.copy_max as f64 / 1000.0,
+                        avg(st.wait_sum),
+                        st.wait_max as f64 / 1000.0,
+                    );
+                    let _ = skyward_sys::kmsg(&msg);
+                    st.reset();
+                }
                 if let Some(path) = self.dump {
                     fs::write(path, &self.screen.data).with_context(|| format!("write {}", path.display()))?;
                 }

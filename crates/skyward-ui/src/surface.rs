@@ -265,6 +265,17 @@ pub mod kms {
         Bgra,
     }
 
+    /// Swap each pixel's red and blue bytes, four pixels to a word of
+    /// vector work where the compiler can fold the masks.
+    fn bgra_swap(dst: &mut [u8], src: &[u8]) {
+        debug_assert_eq!(dst.len(), src.len());
+        for (d, s) in dst.as_chunks_mut::<4>().0.iter_mut().zip(src.as_chunks::<4>().0) {
+            let v = u32::from_ne_bytes(*s);
+            let swapped = (v & 0xFF00_FF00) | ((v & 0x00FF_0000) >> 16) | ((v & 0x0000_00FF) << 16);
+            *d = swapped.to_ne_bytes();
+        }
+    }
+
     struct Buf {
         db: DumbBuffer,
         fb: framebuffer::Handle,
@@ -517,6 +528,10 @@ pub mod kms {
         /// The refresh rate of the mode the panel runs, including its
         /// fastest after waking.
         hz: u32,
+        /// The microseconds the last frame took to copy into the scanout
+        /// buffer and to wait for the previous flip.
+        copy_us: u64,
+        wait_us: u64,
         order: Order,
         summary: String,
     }
@@ -526,6 +541,22 @@ pub mod kms {
         #[allow(dead_code)]
         pub fn refresh_hz(&self) -> u32 {
             self.hz
+        }
+
+        /// What one line of the frame log says of the scanout: rate and
+        /// byte order.
+        pub fn output_line(&self) -> String {
+            format!("{} Hz {:?}", self.hz, self.order)
+        }
+
+        /// How long the last present spent copying the screen and waiting
+        /// for the previous flip, in microseconds.
+        pub fn last_copy_us(&self) -> u64 {
+            self.copy_us
+        }
+
+        pub fn last_wait_us(&self) -> u64 {
+            self.wait_us
         }
 
         pub fn open(path: &str) -> Result<Self> {
@@ -758,6 +789,8 @@ pub mod kms {
                 power: Power::On,
                 slow: false,
                 hz: mode.vrefresh(),
+                copy_us: 0,
+                wait_us: 0,
                 w,
                 h,
                 order,
@@ -877,23 +910,28 @@ pub mod kms {
             if (canvas.w, canvas.h) != (self.w, self.h) {
                 return Err(anyhow!("canvas {}x{} does not match the display {}x{}", canvas.w, canvas.h, self.w, self.h));
             }
+            let copy_at = std::time::Instant::now();
             let order = self.order;
             let buf = &self.bufs[self.back];
             let pitch = buffer::Buffer::pitch(&buf.db) as usize;
             let row = self.w as usize * 4;
+            let h = self.h as usize;
             let dst = unsafe { std::slice::from_raw_parts_mut(buf.map, buf.len) };
-            for y in 0..self.h as usize {
-                let src = &canvas.data[y * row..(y + 1) * row];
-                let out = &mut dst[y * pitch..y * pitch + row];
-                match order {
-                    Order::Rgba => out.copy_from_slice(src),
-                    Order::Bgra => {
-                        for (o, s) in out.as_chunks_mut::<4>().0.iter_mut().zip(src.as_chunks::<4>().0) {
-                            *o = [s[2], s[1], s[0], s[3]];
-                        }
+            match order {
+                Order::Rgba if pitch == row => dst[..row * h].copy_from_slice(&canvas.data[..row * h]),
+                Order::Rgba => {
+                    for y in 0..h {
+                        dst[y * pitch..y * pitch + row].copy_from_slice(&canvas.data[y * row..(y + 1) * row]);
+                    }
+                }
+                Order::Bgra if pitch == row => bgra_swap(&mut dst[..row * h], &canvas.data[..row * h]),
+                Order::Bgra => {
+                    for y in 0..h {
+                        bgra_swap(&mut dst[y * pitch..y * pitch + row], &canvas.data[y * row..(y + 1) * row]);
                     }
                 }
             }
+            self.copy_us = copy_at.elapsed().as_micros() as u64;
             let mut req = atomic::AtomicModeReq::new();
             for &(plane, fb_prop) in &self.planes {
                 req.add_property(plane, fb_prop, property::Value::Framebuffer(Some(buf.fb)));
@@ -914,7 +952,9 @@ pub mod kms {
                 }
                 flags |= AtomicCommitFlags::ALLOW_MODESET;
             }
+            let wait_at = std::time::Instant::now();
             self.settle()?;
+            self.wait_us = wait_at.elapsed().as_micros() as u64;
             self.card.atomic_commit(flags, req).context(if self.power == Power::On { "flip" } else { "turn the display on" })?;
             if self.power == Power::Off {
                 self.slow = self.fastest.is_some();
