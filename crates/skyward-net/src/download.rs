@@ -391,6 +391,7 @@ pub fn fetch_sized(agent: &ureq::Agent, url: &str, path: &Path, total: u64, stop
 /// Download a large file in parallel segments, keeping each segment's
 /// partial bytes in temp so a stopped download or a restarted recovery
 /// carries on from where it stopped. The finished file appears at path.
+#[allow(clippy::too_many_arguments)]
 pub fn fetch_sized_parallel(
     agent: &ureq::Agent,
     url: &str,
