@@ -333,9 +333,9 @@ impl App {
             if let Some(m) = &self.morph {
                 if !m.at(now).1 {
                     let morph_at = std::time::Instant::now();
-                    let result = self.compose_morph(out, f, info, clock, now, caret_on);
+                    self.compose_morph(out, f, info, clock, now, caret_on);
                     self.compose_prof[4] += morph_at.elapsed().as_micros() as u64;
-                    return result;
+                    return;
                 }
                 self.morph = None;
             }

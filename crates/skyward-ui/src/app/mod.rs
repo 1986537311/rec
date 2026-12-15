@@ -1982,7 +1982,7 @@ impl App {
 
     /// Take the compose stage microseconds gathered since the last call.
     pub fn take_compose_profile(&mut self) -> [u64; 6] {
-        std::mem::replace(&mut self.compose_prof, [0; 6])
+        std::mem::take(&mut self.compose_prof)
     }
 
     /// The screen buffer was cleared or hidden outside the pages: the next
