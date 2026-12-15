@@ -1893,7 +1893,10 @@ impl App {
             let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
             let alpha = (u16::from(prefs.card_opacity.min(100)) * 255 / 100) as u8;
             theme.pal.card.a = alpha;
-            theme.hero.card.a = alpha;
+            // With a wallpaper the About page's cards take the page's card
+            // colour, light-black in dark mode, instead of the white glass
+            // they wear over the dark glow field.
+            theme.hero.card = theme.pal.card;
         }
         theme
     }
