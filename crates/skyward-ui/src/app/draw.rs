@@ -1055,7 +1055,11 @@ mod tests {
             app.touch(Touch::Up(0), &f, 0);
             app.compose(&mut out, &f, &i, "12:00", 0);
             let (drawn, fresh) = (app.frame.as_ref().unwrap(), anew(&app));
-            assert!(drawn.canvas.data == fresh.canvas.data, "{cap:?} typed");
+            // A search long enough for more than a screen is drawn in the
+            // rows it holds; the page drawn whole holds those same rows.
+            let held = drawn.canvas.held();
+            let part = fresh.canvas.crop(0, held.start, drawn.canvas.w, held.len());
+            assert!(drawn.canvas.data == part.data, "{cap:?} typed");
             assert_eq!(drawn.hits.iter().map(|h| h.action).collect::<Vec<_>>(), fresh.hits.iter().map(|h| h.action).collect::<Vec<_>>(), "{cap:?} typed");
         }
         assert_eq!(app.state.search, "bfQ");
