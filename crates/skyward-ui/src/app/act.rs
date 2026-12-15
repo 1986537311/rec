@@ -1024,11 +1024,6 @@ impl App {
                 }
                 return vec![Effect::ListFirmware];
             }
-            Action::FirmwareRegion(region) => {
-                self.state.firmware_region = Some(region);
-                self.open(Screen::FirmwareRegion);
-                self.refresh();
-            }
             Action::FirmwareOpen(index) => {
                 let selected = match &self.state.firmware {
                     FirmwareListing::Ready(entries) => entries.get(index).cloned(),

@@ -79,8 +79,6 @@ mod tests {
         assert_eq!(app.arrive(), vec![Effect::ListFirmware]);
         app.firmware_listed(Ok(vec![rom("OS4.0.8.0.XPMCNXM", "China"), rom("OS4.0.2.0.XPMMIXM", "Global")]));
         assert_eq!(app.frame(&f, &i).title, "官方包下载");
-        assert!(tap(&mut app, &f, &i, Action::FirmwareRegion("Global".into())).is_empty());
-        assert_eq!(app.screen(), Screen::FirmwareRegion);
         let fx = tap(&mut app, &f, &i, Action::FirmwareOpen(1));
         assert_eq!(fx, vec![Effect::ReadFirmware { page: "/hyperos/myron/stable/OS4.0.2.0.XPMMIXM/".into() }]);
         assert_eq!(app.screen(), Screen::FirmwareDetail);

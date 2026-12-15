@@ -154,19 +154,14 @@ fn roms_of(root: &Value) -> Result<Vec<Rom>> {
         if !href.starts_with("/hyperos/") || (!href.contains("/stable/") && !href.contains("/beta/")) {
             continue;
         }
-        let version = text(item, "version");
-        let major = version
-            .strip_prefix("OS")
-            .and_then(|rest| rest.split('.').next())
-            .and_then(|head| head.parse::<u32>().ok())
-            .unwrap_or(0);
-        if major < 4 {
+        let region = text(item, "region");
+        if region != "China" {
             continue;
         }
         let rom = Rom {
-            version,
+            version: text(item, "version"),
             codename: text(item, "codename"),
-            region: text(item, "region"),
+            region,
             branch: text(item, "branch"),
             android: text(item, "android"),
             date: text(item, "date"),
