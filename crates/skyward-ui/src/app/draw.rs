@@ -450,6 +450,11 @@ impl App {
                                 .map(|(_, c)| c)
                                 .filter(|c| c.w == out.w && c.h == out.h)
                                 .unwrap_or_else(|| Canvas::new(out.w, out.h));
+                            if wallpaper_on {
+                                // A wallpaper page draws only its content;
+                                // clear the reused layer before drawing it.
+                                c.clear(Rgba { r: 0, g: 0, b: 0, a: 0 });
+                            }
                             self.paint_page(&mut c, &t, Some((f, info)), &view);
                             c
                         }

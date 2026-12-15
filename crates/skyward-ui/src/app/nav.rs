@@ -27,13 +27,20 @@ impl App {
         let view = self.shown.take()?;
         let w = self.pane_w();
         let mut left = self.backdrop.take().filter(|c| c.w == w && c.h == self.h).unwrap_or_else(|| Canvas::new(w, self.h));
+        if self.state.wallpaper.is_some() {
+            // A wallpaper page draws only its content: clear the canvas
+            // kept from an earlier slide so no old glyph stays under it.
+            left.clear(Rgba { r: 0, g: 0, b: 0, a: 0 });
+        }
         // The `<` comes up with the finger, before its page goes.
         let view = View { pressing: None, ..view };
         let t = self.theme();
         self.paint_page(&mut left, &t, None, &view);
         // A page left within the first frames of sliding in, before it was
         // drawn across, shows its colour where it was not drawn yet.
-        if let Some(fr) = self.frame.as_ref().filter(|_| self.cols < w) {
+        if let Some(fr) = self.frame.as_ref().filter(|_| self.cols < w)
+            && self.state.wallpaper.is_none()
+        {
             left.fill_rect(self.cols as f32, 0.0, (w - self.cols) as f32, self.h as f32, fr.bg);
         }
         Some(Turn { back, left, spring: None })
