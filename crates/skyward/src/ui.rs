@@ -3861,7 +3861,8 @@ impl Pages<'_> {
                 skyward_sys::kmsg(&format!("downloading the recovery package at {page}"))?;
                 let dir = in_place(Place::Storage, "Download");
                 let mirror = (!self.app.state.firmware_mirror.is_empty()).then(|| self.app.state.firmware_mirror.clone());
-                let task = packages::Task::DownloadFirmware { page, dir, rel_dir: "Download".into(), mirror };
+                let connections = if self.app.state.firmware_multithread { 24 } else { 1 };
+                let task = packages::Task::DownloadFirmware { page, dir, rel_dir: "Download".into(), mirror, connections };
                 self.pkg_loader = Some(packages::Worker::start(task, self.servers.clone())?);
             }
             // Logs that cannot be saved are the page's to report;

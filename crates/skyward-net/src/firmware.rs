@@ -32,6 +32,7 @@ const PROBE_BYTES: u64 = 128 * 1024;
 pub struct Speed {
     pub host: String,
     pub bytes_per_second: u64,
+    pub ranges: bool,
     pub error: Option<String>,
 }
 
@@ -333,8 +334,8 @@ pub fn speed_test(agent: &ureq::Agent, urls: &[String]) -> Vec<Speed> {
             continue;
         }
         let speed = match probe(agent, url) {
-            Ok(rate) => Speed { host, bytes_per_second: rate, error: None },
-            Err(e) => Speed { host, bytes_per_second: 0, error: Some(format!("{e:#}")) },
+            Ok((rate, ranges)) => Speed { host, bytes_per_second: rate, ranges, error: None },
+            Err(e) => Speed { host, bytes_per_second: 0, ranges: false, error: Some(format!("{e:#}")) },
         };
         out.push(speed);
     }
@@ -343,12 +344,39 @@ pub fn speed_test(agent: &ureq::Agent, urls: &[String]) -> Vec<Speed> {
 
 /// The fastest address of `urls`, where any answered at all.
 pub fn fastest(agent: &ureq::Agent, urls: &[String]) -> Option<String> {
-    let tested = speed_test(agent, urls);
-    let best = tested.iter().filter(|s| s.error.is_none() && s.bytes_per_second > 0).max_by_key(|s| s.bytes_per_second)?;
-    urls.iter().find(|url| host_of(url) == best.host).cloned()
+    ranked(agent, urls, true).into_iter().next()
 }
 
-fn probe(agent: &ureq::Agent, url: &str) -> Result<u64> {
+/// The addresses ordered for a download: ones that answer and support
+/// Range requests first when `prefer_ranges`, then by speed.
+pub fn ranked(agent: &ureq::Agent, urls: &[String], prefer_ranges: bool) -> Vec<String> {
+    let tested = speed_test(agent, urls);
+    let mut order: Vec<(u8, std::cmp::Reverse<u64>, usize, String)> = urls
+        .iter()
+        .enumerate()
+        .map(|(i, url)| {
+            let score = tested.iter().find(|speed| speed.host == host_of(url));
+            let (rank, rate) = match score {
+                Some(speed) if speed.error.is_none() && speed.bytes_per_second > 0 => {
+                    let rank = if prefer_ranges && !speed.ranges {
+                        2
+                    } else if speed.ranges {
+                        0
+                    } else {
+                        1
+                    };
+                    (rank, speed.bytes_per_second)
+                }
+                _ => (3, 0),
+            };
+            (rank, std::cmp::Reverse(rate), i, url.clone())
+        })
+        .collect();
+    order.sort();
+    order.into_iter().map(|(.., url)| url).collect()
+}
+
+fn probe(agent: &ureq::Agent, url: &str) -> Result<(u64, bool)> {
     let start = std::time::Instant::now();
     let mut response = agent
         .get(url)
@@ -364,6 +392,7 @@ fn probe(agent: &ureq::Agent, url: &str) -> Result<u64> {
     if !(status.is_success() || status.as_u16() == 206) {
         bail!("{url} answered {status}");
     }
+    let ranges = status.as_u16() == 206;
     let mut got = Vec::new();
     let outcome = response.body_mut().with_config().limit(PROBE_BYTES).reader().take(PROBE_BYTES).read_to_end(&mut got);
     let elapsed = start.elapsed().as_secs_f64().max(0.001);
@@ -373,7 +402,7 @@ fn probe(agent: &ureq::Agent, url: &str) -> Result<u64> {
         return Err(e).with_context(|| format!("read {url}"));
     }
     ensure!(got.len() >= 16 * 1024, "the server sent too little of {url}");
-    Ok((got.len() as f64 / elapsed) as u64)
+    Ok(((got.len() as f64 / elapsed) as u64, ranges))
 }
 
 #[cfg(test)]

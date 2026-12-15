@@ -389,6 +389,8 @@ pub struct State {
     /// The server chosen for official package downloads: empty for
     /// automatic speed testing, or a host name.
     pub firmware_mirror: String,
+    /// Whether official packages download over several connections.
+    pub firmware_multithread: bool,
     /// The manual speed test's latest result.
     pub firmware_speed: FirmwareSpeedState,
     /// The recovery package whose version page is open, and how far
@@ -560,6 +562,7 @@ impl Default for State {
             pkg_saved: None,
             firmware: FirmwareListing::default(),
             firmware_mirror: String::new(),
+            firmware_multithread: true,
             firmware_speed: FirmwareSpeedState::default(),
             firmware_selected: None,
             firmware_detail: FirmwareDetail::default(),

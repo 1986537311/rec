@@ -624,6 +624,8 @@ pub enum Action {
     FirmwareMirror(&'static str),
     /// Test the speed of every download server now.
     FirmwareSpeedTest,
+    /// Turn on or off parallel downloading of official packages.
+    FirmwareMultithread(bool),
     /// Read the recovery packages the firmware site lists for this phone
     /// again.
     FirmwareReload,

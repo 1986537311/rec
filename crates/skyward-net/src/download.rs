@@ -388,6 +388,161 @@ pub fn fetch_sized(agent: &ureq::Agent, url: &str, path: &Path, total: u64, stop
     fs::rename(&part, path).with_context(|| format!("name {} {}", part.display(), path.display()))
 }
 
+/// Download a large file in parallel segments, keeping each segment's
+/// partial bytes in temp so a stopped download or a restarted recovery
+/// carries on from where it stopped. The finished file appears at path.
+pub fn fetch_sized_parallel(
+    agent: &ureq::Agent,
+    url: &str,
+    path: &Path,
+    temp: &Path,
+    total: u64,
+    connections: usize,
+    stop: &AtomicBool,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<()> {
+    let dir = path.parent().context("a package's path is in a folder")?;
+    fs::create_dir_all(dir).with_context(|| format!("make {}", dir.display()))?;
+    if path.is_file() && path.metadata().with_context(|| format!("inspect {}", path.display()))?.len() == total {
+        progress(Progress::Downloading { done: total, total });
+        return Ok(());
+    }
+    fs::create_dir_all(temp).with_context(|| format!("make {}", temp.display()))?;
+    let connections = connections.clamp(1, 32) as u64;
+    let seg_len = total.div_ceil(connections).max(1);
+    let base = path.file_name().context("a package has a name")?.to_string_lossy().into_owned();
+    let mut segs = Vec::new();
+    let mut existing = 0u64;
+    for i in 0..connections {
+        let start = i * seg_len;
+        if start >= total {
+            break;
+        }
+        let end = ((i + 1) * seg_len - 1).min(total - 1);
+        let need = end - start + 1;
+        let seg_path = temp.join(format!("{base}.p{connections}.{i}"));
+        let mut have = if seg_path.exists() {
+            seg_path.metadata().with_context(|| format!("inspect {}", seg_path.display()))?.len()
+        } else {
+            0
+        };
+        if have > need {
+            let f = OpenOptions::new().write(true).open(&seg_path).with_context(|| format!("open {}", seg_path.display()))?;
+            f.set_len(0).with_context(|| format!("empty {}", seg_path.display()))?;
+            have = 0;
+        }
+        existing += have;
+        segs.push(Seg { path: seg_path, start, need, have });
+    }
+    let room = skyward_block::mount::space(dir).with_context(|| format!("read the free space of {}", dir.display()))?.available;
+    if total.saturating_sub(existing) > room {
+        bail!(NoRoom { needed: total - existing, free: room });
+    }
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(existing));
+    let mut results = Vec::new();
+    std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for seg in &segs {
+            let agent = agent.clone();
+            let url = url.to_string();
+            let done = done.clone();
+            handles.push(scope.spawn(move || download_segment(&agent, &url, seg, &done, stop)));
+        }
+        loop {
+            progress(Progress::Downloading { done: done.load(Ordering::Relaxed).min(total), total });
+            if handles.iter().all(|h| h.is_finished()) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(80));
+        }
+        for handle in handles {
+            results.push(handle.join().unwrap_or_else(|_| Err(anyhow!("a download thread panicked"))));
+        }
+    });
+    if let Some(e) = results.into_iter().find_map(Result::err) {
+        return Err(e);
+    }
+    if stop.load(Ordering::Relaxed) {
+        bail!(crate::Stopped);
+    }
+    let part = partial(path);
+    let mut out = OpenOptions::new().create(true).write(true).truncate(true).open(&part).with_context(|| format!("open {}", part.display()))?;
+    for seg in &segs {
+        let mut src = File::open(&seg.path).with_context(|| format!("open {}", seg.path.display()))?;
+        std::io::copy(&mut src, &mut out).with_context(|| format!("merge {}", seg.path.display()))?;
+    }
+    out.sync_all().with_context(|| format!("write {} through", part.display()))?;
+    drop(out);
+    let merged = part.metadata().with_context(|| format!("inspect {}", part.display()))?.len();
+    if merged != total {
+        bail!("the merged package is {merged} bytes, not {total}");
+    }
+    for seg in &segs {
+        let _ = fs::remove_file(&seg.path);
+    }
+    fs::rename(&part, path).with_context(|| format!("name {} {}", part.display(), path.display()))?;
+    progress(Progress::Downloading { done: total, total });
+    Ok(())
+}
+
+struct Seg {
+    path: PathBuf,
+    start: u64,
+    need: u64,
+    have: u64,
+}
+
+fn download_segment(
+    agent: &ureq::Agent,
+    url: &str,
+    seg: &Seg,
+    done: &std::sync::atomic::AtomicU64,
+    stop: &AtomicBool,
+) -> Result<()> {
+    if seg.have >= seg.need {
+        return Ok(());
+    }
+    let mut file = OpenOptions::new().create(true).append(true).open(&seg.path).with_context(|| format!("open {}", seg.path.display()))?;
+    let mut have = file.metadata().with_context(|| format!("inspect {}", seg.path.display()))?.len();
+    if have > seg.need {
+        file.set_len(0).with_context(|| format!("empty {}", seg.path.display()))?;
+        have = 0;
+    }
+    if have >= seg.need {
+        return Ok(());
+    }
+    let first = seg.start + have;
+    let last = seg.start + seg.need - 1;
+    let mut response = agent
+        .get(url)
+        .header("Connection", "close")
+        .header("Range", format!("bytes={first}-{last}"))
+        .call()
+        .context("start the download")?;
+    let status = response.status().as_u16();
+    if status != 206 {
+        bail!(Refused(status));
+    }
+    let mut body = response.body_mut().with_config().limit(u64::MAX).reader();
+    let mut buf = vec![0u8; 256 * 1024];
+    let mut got = have;
+    while got < seg.need {
+        if stop.load(Ordering::Relaxed) {
+            bail!(crate::Stopped);
+        }
+        let n = body.read(&mut buf).context("download the package")?;
+        if n == 0 {
+            bail!("the server stopped sending at {got} of {} bytes", seg.need);
+        }
+        let n = n.min((seg.need - got) as usize);
+        file.write_all(&buf[..n]).with_context(|| format!("write {}", seg.path.display()))?;
+        got += n as u64;
+        done.fetch_add(n as u64, Ordering::Relaxed);
+    }
+    file.sync_all().with_context(|| format!("write {} through", seg.path.display()))?;
+    Ok(())
+}
+
 /// The length a response says its body has.
 pub(crate) fn content_length(headers: &ureq::http::HeaderMap) -> Option<u64> {
     headers.get(ureq::http::header::CONTENT_LENGTH)?.to_str().ok()?.parse().ok()

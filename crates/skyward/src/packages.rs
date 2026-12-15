@@ -41,7 +41,7 @@ pub enum Task {
     ListFirmware { codename: String },
     /// Resolve and download the recovery package whose version page is
     /// at `page`, into `dir` under `rel_dir`.
-    DownloadFirmware { page: String, dir: PathBuf, rel_dir: String, mirror: Option<String> },
+    DownloadFirmware { page: String, dir: PathBuf, rel_dir: String, mirror: Option<String>, connections: usize },
     /// Read the recovery package the version page at `page` holds.
     ReadFirmware { page: String },
     /// Speed-test the servers the recovery package at `page` downloads
@@ -103,8 +103,8 @@ impl Worker {
                     let answer = list_firmware(&servers, &codename, &stopping, &using).map_err(|e| format!("{e:#}"));
                     tell(Event::FirmwareListed(answer));
                 }
-                Task::DownloadFirmware { page, dir, rel_dir, mirror } => {
-                    let (end, saved) = download_firmware(&servers, &page, &dir, &rel_dir, mirror.as_deref(), &stopping, &using, &tell);
+                Task::DownloadFirmware { page, dir, rel_dir, mirror, connections } => {
+                    let (end, saved) = download_firmware(&servers, &page, &dir, &rel_dir, mirror.as_deref(), connections, &stopping, &using, &tell);
                     tell(Event::Ended(end, saved));
                 }
                 Task::ReadFirmware { page } => {
@@ -338,6 +338,7 @@ fn download_firmware(
     dir: &std::path::Path,
     rel_dir: &str,
     mirror: Option<&str>,
+    connections: usize,
     stop: &AtomicBool,
     using: &Mutex<Option<ureq::Agent>>,
     tell: &dyn Fn(Event),
@@ -369,16 +370,15 @@ fn download_firmware(
             return (End::Failed(Failure::Other(format!("make {}: {e}", dir.display()))), None);
         }
         let dest = dir.join(&target.name);
+        let temp = dir.join("Skyward_temp");
         let rel = if rel_dir.is_empty() { target.name.clone() } else { format!("{rel_dir}/{}", target.name) };
         let mut urls = target.urls.clone();
         if let Some(host) = mirror {
             if let Some(at) = urls.iter().position(|url| firmware::host_of(url) == host) {
                 urls.rotate_left(at);
             }
-        } else if let Some(fast) = firmware::fastest(&a, &target.urls)
-            && let Some(at) = urls.iter().position(|url| *url == fast)
-        {
-            urls.rotate_left(at);
+        } else {
+            urls = firmware::ranked(&a, &target.urls, connections > 1);
         }
         let mut came = None::<u64>;
         let mut gained = false;
@@ -409,7 +409,13 @@ fn download_firmware(
                     }
                     last = Some((p, rate));
                 };
-                let result = download::fetch_sized(&a, url, &dest, target.size, stop, &mut progress);
+                let mut result = download::fetch_sized_parallel(&a, url, &dest, &temp, target.size, connections, stop, &mut progress);
+                if let Err(e) = &result
+                    && connections > 1
+                    && e.downcast_ref::<download::Refused>().is_some_and(|r| r.0 == 200)
+                {
+                    result = download::fetch_sized_parallel(&a, url, &dest, &temp, target.size, 1, stop, &mut progress);
+                }
                 (result, last)
             };
             if let Some((p, rate)) = last {

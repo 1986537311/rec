@@ -1021,6 +1021,10 @@ impl App {
                 self.state.firmware_mirror = host.to_string();
                 self.refresh();
             }
+            Action::FirmwareMultithread(on) => {
+                self.state.firmware_multithread = on;
+                self.refresh();
+            }
             Action::FirmwareSpeedTest => {
                 if !self.state.online() {
                     self.open(Screen::Wlan);

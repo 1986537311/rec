@@ -3707,6 +3707,21 @@ pub fn firmware_servers(cx: &Ctx) -> Frame {
     };
     let facts = [(l.among("当前服务器", "目前伺服器", "Current server"), current)];
     y = widgets::info_card(&mut c, t, f, y, &facts);
+    let multithread = widgets::list(
+        &mut c,
+        t,
+        f,
+        y + t.m.card_gap,
+        &[Row::new(l.among("多线程下载（24线程）", "多執行緒下載（24執行緒）", "Parallel download (24 threads)"))
+            .subtitle(l.among(
+                "默认开启；关闭后单线程下载；分片保存在 Download/Skyward_temp",
+                "預設開啟；關閉後單執行緒下載；分片儲存在 Download/Skyward_temp",
+                "On by default; off downloads on one connection; parts stay in Download/Skyward_temp",
+            ))
+            .trail(Trail::Switch(s.firmware_multithread))],
+    );
+    out.extend(hits(&multithread.rows, &[Action::FirmwareMultithread(!s.firmware_multithread)]));
+    y = multithread.bottom;
     let mut rows: Vec<Row<'_>> = Vec::new();
     let mut actions: Vec<Action> = Vec::new();
     let titles: Vec<String> = std::iter::once(l.among("自动测速（推荐）", "自動測速（推薦）", "Automatic (recommended)").to_string())
@@ -3728,6 +3743,9 @@ pub fn firmware_servers(cx: &Ctx) -> Frame {
         if let Some(speed) = speeds.iter().find(|speed| speed.host == *host) {
             if speed.bytes_per_second > 0 {
                 sub.push_str(&format!(" · {}/s", fmt::file_size(speed.bytes_per_second)));
+                if speed.ranges {
+                    sub.push_str(&format!(" · {}", l.among("多线程可用", "多執行緒可用", "Range ready")));
+                }
             } else {
                 sub.push_str(&format!(" · {}", l.among("测速失败", "測速失敗", "test failed")));
             }
@@ -3768,9 +3786,9 @@ pub fn firmware_servers(cx: &Ctx) -> Frame {
         }
     }
     let note = l.among(
-        "手动选择某个服务器后，官方包下载固定优先使用它并持久保存；选择自动测速则每次下载前自动测试并选最快的。测速只读取每个服务器的一小段文件。",
-        "手動選擇某個伺服器後，官方包下載固定優先使用它並持久儲存；選擇自動測速則每次下載前自動測試並選最快的。測速只讀取每個伺服器的一小段檔案。",
-        "A server chosen here is kept and used first for official package downloads; automatic tests every server before each download and uses the fastest. A test reads only a small range from each server.",
+        "手动选择某个服务器后，官方包下载固定优先使用它并持久保存；自动测速会优先选速度快且支持多线程（Range）的服务器。分片保存在 Download/Skyward_temp，合并完成后的刷机包放在 Download 根目录；重启后再次点同一版本下载可续传。",
+        "手動選擇某個伺服器後，官方包下載固定優先使用它並持久儲存；自動測速會優先選速度快且支援多執行緒（Range）的伺服器。分片儲存在 Download/Skyward_temp，合併完成後的刷機包放在 Download 根目錄；重啟後再次點同一版本下載可續傳。",
+        "A server chosen here is kept and used first; automatic picks a fast Range-capable server before others. Parts stay in Download/Skyward_temp and the merged ROM lands in Download; picking the same version again after a restart resumes it.",
     );
     y = widgets::footnote(&mut c, t, f, y + t.m.card_gap, note);
     Frame::new(t, fit(c, t, y), out, l.among("下载服务器设置", "下載伺服器設定", "Download servers"), top)

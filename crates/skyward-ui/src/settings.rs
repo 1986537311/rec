@@ -79,6 +79,8 @@ pub struct Settings {
     /// The host chosen for official package downloads; empty means test
     /// the mirrors before each download and use the fastest.
     pub firmware_mirror: String,
+    /// Official packages download over several connections, 24 by default.
+    pub firmware_multithread: bool,
 }
 
 /// The install page's options.
@@ -177,6 +179,7 @@ impl Settings {
             },
             logs: Logs { skipped: names(&state.logs.map(|on| !on), &LOGS), to: LOG_PLACES[state.logs_to].to_string() },
             firmware_mirror: state.firmware_mirror.clone(),
+            firmware_multithread: state.firmware_multithread,
         }
     }
 
@@ -253,6 +256,7 @@ impl Settings {
         } else {
             String::new()
         };
+        state.firmware_multithread = self.firmware_multithread;
     }
 }
 
