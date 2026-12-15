@@ -215,10 +215,13 @@ pub fn recovery(answer: &str) -> Result<Recovery> {
 /// and the addresses it is served at.
 pub fn target_from_location(location: &str) -> Result<Target> {
     let (_, fragment) = location.split_once('#').context("the redirect names no target")?;
+    // The fragment is the base64 target, a dot, then the redirect's own
+    // signature: the dot and what follows are left to the redirect.
+    let payload = fragment.split('.').next().unwrap_or(fragment);
     let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(fragment)
-        .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(fragment))
-        .or_else(|_| base64::engine::general_purpose::STANDARD.decode(fragment))
+        .decode(payload)
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(payload))
+        .or_else(|_| base64::engine::general_purpose::STANDARD.decode(payload))
         .context("the redirect's target is not base64")?;
     let text = String::from_utf8(bytes).context("the redirect's target is not text")?;
     let json: TargetJson = serde_json::from_str(&text).context("read the redirect's target")?;
@@ -305,7 +308,7 @@ mod tests {
     fn the_redirect_target_holds_the_zip_and_its_addresses() {
         let json = r#"{"n":"Redmi K90 Pro Max","c":"myron","v":"OS4.0.8.0.XPMCNXM","r":"China","f":"myron-ota_full-OS4.0.8.0.XPMCNXM-user-17.0-ca83a8bdc4.zip","s":10249390666,"m":"ca83a8bdc4dfa5897f0fff8a44abc53a","u":["https://cdnorg.d.miui.com/OS4.0.8.0.XPMCNXM/a.zip"]}"#;
         let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(json);
-        let location = format!("https://dl.xmfirmwareupdater.com/#{encoded}");
+        let location = format!("https://dl.xmfirmwareupdater.com/#{encoded}.signature-with_dots-and-chars");
         let target = target_from_location(&location).unwrap();
         assert_eq!(target.name, "myron-ota_full-OS4.0.8.0.XPMCNXM-user-17.0-ca83a8bdc4.zip");
         assert_eq!(target.size, 10249390666);
