@@ -932,6 +932,17 @@ impl Canvas {
             if at >= w {
                 continue;
             }
+            // Rows clear of the rounded corners show the front page whole:
+            // its edge column only blends the translate, with no per-pixel
+            // cover to work out.
+            let shadow = radius.max(0.0);
+            let py = y as f32 + 0.5;
+            if shadow <= 0.0 || (py >= shadow && py <= h as f32 - shadow) {
+                let count = w as usize - at_u;
+                let src = &front.data[row..row + count * 4];
+                overlay_span(&mut dst_row[at_u * 4..(at_u + count) * 4], src);
+                continue;
+            }
             for x in at_u..corner_end {
                 let fk = row + (x - at_u) * 4;
                 let p: [u8; 4] = front.data[fk..fk + 4].try_into().unwrap();
