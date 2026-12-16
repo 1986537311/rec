@@ -654,10 +654,10 @@ impl App {
                 let v = (scroll / range).clamp(0.0, 1.0);
                 let l = ((scroll - range) / m.dp(ABOUT_LOGO_FADE_DP)).clamp(0.0, 1.0);
                 if heading_reveal < 1.0 {
-                    let (_, wy, _, wh) = art.wordmark.bounds();
-                    let (_, vy, _, vh) = art.version.bounds();
-                    let (_, ay, _, ah) = art.author.bounds();
-                    let (_, cy, _, ch) = art.credit.bounds();
+                    let (wy, wh) = (art.wordmark.y, art.wordmark.h);
+                    let (vy, vh) = (art.version.y, art.version.h);
+                    let (ay, ah) = (art.author.y, art.author.h);
+                    let (cy, ch) = (art.credit.y, art.credit.h);
                     let top = wy.min(vy).min(ay).min(cy);
                     let bottom = (wy + wh as f32).max(vy + vh as f32).max(ay + ah as f32).max(cy + ch as f32);
                     let clip_y0 = (bottom - heading_reveal * (bottom - top)).floor() as i32;
@@ -917,10 +917,10 @@ impl App {
             return;
         }
         if let Some(art) = self.frame.as_ref().and_then(|fr| fr.hero.as_ref()) {
-            let (_, wy, _, wh) = art.wordmark.bounds();
-            let (_, vy, _, vh) = art.version.bounds();
-            let (_, ay, _, ah) = art.author.bounds();
-            let (_, cy, _, ch) = art.credit.bounds();
+            let (wy, wh) = (art.wordmark.y, art.wordmark.h);
+            let (vy, vh) = (art.version.y, art.version.h);
+            let (ay, ah) = (art.author.y, art.author.h);
+            let (cy, ch) = (art.credit.y, art.credit.h);
             let top = wy.min(vy).min(ay).min(cy);
             let bottom = (wy + wh as f32).max(vy + vh as f32).max(ay + ah as f32).max(cy + ch as f32);
             let clip_y0 = if reveal >= 1.0 { 0.0 } else { bottom - reveal * (bottom - top) }.floor() as i32;
