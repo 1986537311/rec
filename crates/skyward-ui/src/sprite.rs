@@ -106,6 +106,47 @@ impl Sprite {
         }
     }
 
+    /// Draw only the rows of the sprite inside the screen-space clip
+    /// `(x0, y0, x1, y1)`, at its fixed place moved by (`dx`, `dy`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_clipped(&self, c: &mut Canvas, dx: f32, dy: f32, color: Rgba, alpha: f32, clip: (i32, i32, i32, i32)) {
+        assert!(c.whole(), "a sprite is drawn on a canvas holding all its rows");
+        if alpha <= 0.0 {
+            return;
+        }
+        let (cx0, cy0, cx1, cy1) = clip;
+        let (ox, oy) = ((self.x + dx).round() as i32, (self.y + dy).round() as i32);
+        let (w, cw, ch) = (self.w as i32, c.w as i32, c.h as i32);
+        let strength = (alpha * color.a as f32 / 255.0 * 256.0).round() as u32;
+        let ink = [color.r as u32, color.g as u32, color.b as u32];
+        let x0 = ((-ox).max(0)).max(cx0 - ox);
+        let x1 = ((cw - ox).min(w)).min(cx1 - ox);
+        let sy0 = (cy0 - oy).max(0);
+        let sy1 = (cy1 - oy).min(self.h as i32);
+        if x0 >= x1 || sy0 >= sy1 {
+            return;
+        }
+        for sy in sy0..sy1 {
+            let py = oy + sy;
+            if py < 0 || py >= ch {
+                continue;
+            }
+            let src = &self.cov[(sy * w + x0) as usize..(sy * w + x1) as usize];
+            let start = ((py * cw + ox + x0) * 4) as usize;
+            let dst = &mut c.data[start..start + src.len() * 4];
+            for (&cov, px) in src.iter().zip(dst.as_chunks_mut::<4>().0) {
+                if cov == 0 {
+                    continue;
+                }
+                let cov = cov as u32 + (cov as u32 >> 7);
+                let k = (cov * strength) >> 8;
+                for ch in 0..3 {
+                    px[ch] = ((ink[ch] * k + px[ch] as u32 * (256 - k) + 128) >> 8) as u8;
+                }
+            }
+        }
+    }
+
     /// The sprite shrunk or grown by `scale` about its centre, moved by
     /// (`dx`, `dy`), in `color` at `alpha` of its strength, over an opaque
     /// canvas.

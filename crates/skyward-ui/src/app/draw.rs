@@ -341,7 +341,6 @@ impl App {
                 // The morph lands on the page it morphs to; its title has
                 // already been drawn by the morph, so no entry reveal runs.
                 self.title_screen = Some(self.screen());
-                self.title_pending = false;
                 self.title_reveal = None;
                 self.title_in = None;
             }
@@ -435,14 +434,9 @@ impl App {
         let slide = self.slid(now);
         if self.title_screen != Some(screen) {
             self.title_screen = Some(screen);
-            let titled = self.frame.as_ref().is_some_and(|fr| fr.header || fr.hero.is_some());
-            self.title_pending = titled;
-            self.title_reveal = None;
-            self.title_in = None;
-        }
-        if slide.is_none() && self.title_pending {
-            self.title_pending = false;
-            self.title_reveal = Some(now);
+            let titled = screen != Screen::Home && self.frame.as_ref().is_some_and(|fr| fr.header || fr.hero.is_some());
+            self.title_reveal = titled.then_some(now);
+            self.title_in = titled.then_some(0.0);
         }
         if let Some(at) = self.title_reveal {
             let p = ((now.saturating_sub(at)) as f32 / TITLE_ENTER_MS as f32).clamp(0.0, 1.0);
@@ -532,7 +526,9 @@ impl App {
                                 c.clear(Rgba { r: 0, g: 0, b: 0, a: 0 });
                             }
                             let at = std::time::Instant::now();
+                            self.title_overlaid = true;
                             self.paint_page(&mut c, &t, Some((f, info)), &view);
+                            self.title_overlaid = false;
                             p_paint += at.elapsed().as_micros() as u64;
                             c
                         }
@@ -546,6 +542,8 @@ impl App {
                         out.slide(front, behind, at, shift, dim, slide_corners);
                     }
                     p_slide += at_slide.elapsed().as_micros() as u64;
+                    let (xoff, clip_x) = if back { (-shift as f32, (0, at)) } else { (at as f32, (at, w as i32)) };
+                    self.paint_title_overlay(out, &t, offset, xoff, clip_x);
                     self.layer = Some((view, page));
                 }
             }
@@ -584,10 +582,9 @@ impl App {
     /// How far the current page's title has revealed itself, from 0 while
     /// its slide is still running to 1 once settled.
     fn title_reveal(&self) -> f32 {
-        if self.title_pending {
-            0.0
-        } else {
-            self.title_in.unwrap_or(1.0)
+        match self.title_in {
+            Some(progress) => 0.08 + 0.92 * progress,
+            None => 1.0,
         }
     }
 
@@ -652,16 +649,30 @@ impl App {
                 glow::paint(out, &field, fade, &glow::Layer { canvas: &frame.canvas, runs: &art.runs, offset: offset as isize }, dither);
                 press_row(out);
             }
-            let range = m.dp(ABOUT_LOGO_DP) - widgets::bar_bottom(t);
-            let v = (scroll / range).clamp(0.0, 1.0);
-            let reveal = heading_reveal;
-            let rise = (1.0 - reveal) * m.dp(TITLE_ENTER_RISE_DP);
-            let grow = 0.96 + 0.04 * reveal;
-            art.version.draw_scaled(out, 0.0, rise, (1.0 - 0.1 * v) * grow, t.hero.version, (1.0 - v) * reveal);
-            art.author.draw_scaled(out, 0.0, rise, (1.0 - 0.1 * v) * grow, t.hero.version, (1.0 - v) * reveal);
-            art.credit.draw_scaled(out, 0.0, rise, (1.0 - 0.1 * v) * grow, t.hero.version, (1.0 - v) * reveal);
-            let l = ((scroll - range) / m.dp(ABOUT_LOGO_FADE_DP)).clamp(0.0, 1.0);
-            art.wordmark.draw_scaled(out, 0.0, rise, (1.0 - 0.1 * l) * grow, t.hero.version, (1.0 - l) * reveal);
+            if !self.title_overlaid {
+                let range = m.dp(ABOUT_LOGO_DP) - widgets::bar_bottom(t);
+                let v = (scroll / range).clamp(0.0, 1.0);
+                let l = ((scroll - range) / m.dp(ABOUT_LOGO_FADE_DP)).clamp(0.0, 1.0);
+                if heading_reveal < 1.0 {
+                    let (_, wy, _, wh) = art.wordmark.bounds();
+                    let (_, vy, _, vh) = art.version.bounds();
+                    let (_, ay, _, ah) = art.author.bounds();
+                    let (_, cy, _, ch) = art.credit.bounds();
+                    let top = wy.min(vy).min(ay).min(cy);
+                    let bottom = (wy + wh as f32).max(vy + vh as f32).max(ay + ah as f32).max(cy + ch as f32);
+                    let clip_y0 = (bottom - heading_reveal * (bottom - top)).floor() as i32;
+                    let clip = (0, clip_y0, out.w as i32, out.h as i32);
+                    art.version.draw_clipped(out, 0.0, 0.0, t.hero.version, 1.0 - v, clip);
+                    art.author.draw_clipped(out, 0.0, 0.0, t.hero.version, 1.0 - v, clip);
+                    art.credit.draw_clipped(out, 0.0, 0.0, t.hero.version, 1.0 - v, clip);
+                    art.wordmark.draw_clipped(out, 0.0, 0.0, t.hero.version, 1.0 - l, clip);
+                } else {
+                    art.version.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
+                    art.author.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
+                    art.credit.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
+                    art.wordmark.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * l, t.hero.version, 1.0 - l);
+                }
+            }
         } else {
             // The page rows on screen above a long list's rows, those rows,
             // and the page colour past the ends; every pixel is written
@@ -733,13 +744,20 @@ impl App {
                 let (_, words) = self.search_words.as_ref().expect("a folding search bar's words are made with its page");
                 fold.draw(out, t, words, offset);
             }
-            if frame.header {
+            if frame.header && !self.title_overlaid {
                 let scroll_level = (1.0 - frame.title_lift(scroll) / m.dp(TITLE_FADE_DP)).clamp(0.0, 1.0);
-                let reveal = heading_reveal;
-                let level = scroll_level * reveal;
-                let blur = (1.0 - scroll_level) * m.dp(TITLE_BLUR_DP) + (1.0 - reveal) * m.dp(TITLE_ENTER_BLUR_DP);
-                let y = -frame.title_lift(offset) + (1.0 - reveal) * m.dp(TITLE_ENTER_RISE_DP);
-                draw_faded(out, big, 0.0, y, t.pal.text, level, blur);
+                let y = -frame.title_lift(offset);
+                let mut blur = (1.0 - scroll_level) * m.dp(TITLE_BLUR_DP);
+                if heading_reveal < 1.0 {
+                    let (_, title_y, _, title_h) = big.bounds();
+                    let oy = (title_y + y).round() as i32;
+                    let cutoff = ((1.0 - heading_reveal) * title_h as f32).floor() as i32;
+                    let sprite = big.get(0.0);
+                    sprite.draw_clipped(out, 0.0, y, t.pal.text, scroll_level, (0, oy + cutoff, out.w as i32, oy + title_h as i32 + 1));
+                    blur = 0.0;
+                } else {
+                    draw_faded(out, big, 0.0, y, t.pal.text, scroll_level, blur);
+                }
                 // The large title moves with overscroll and its blur reaches
                 // past its own box; every row it can touch is restored from
                 // the wallpaper next frame.
@@ -890,15 +908,47 @@ impl App {
         self.caret_shown
     }
 
+    /// Draw the entering page's title over the slide, at its horizontal
+    /// offset, clipped to the visible columns and uncovering upward.
+    fn paint_title_overlay(&mut self, out: &mut Canvas, t: &Theme, offset: f32, xoff: f32, clip_x: (i32, i32)) {
+        let reveal = self.title_reveal();
+        let (x0, x1) = (clip_x.0.max(0), clip_x.1.min(out.w as i32));
+        if x0 >= x1 {
+            return;
+        }
+        if let Some(art) = self.frame.as_ref().and_then(|fr| fr.hero.as_ref()) {
+            let (_, wy, _, wh) = art.wordmark.bounds();
+            let (_, vy, _, vh) = art.version.bounds();
+            let (_, ay, _, ah) = art.author.bounds();
+            let (_, cy, _, ch) = art.credit.bounds();
+            let top = wy.min(vy).min(ay).min(cy);
+            let bottom = (wy + wh as f32).max(vy + vh as f32).max(ay + ah as f32).max(cy + ch as f32);
+            let clip_y0 = if reveal >= 1.0 { 0.0 } else { bottom - reveal * (bottom - top) }.floor() as i32;
+            let clip = (x0, clip_y0, x1, out.h as i32);
+            art.version.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0, clip);
+            art.author.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0, clip);
+            art.credit.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0, clip);
+            art.wordmark.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0, clip);
+        } else if let Some(frame) = self.frame.as_ref().filter(|fr| fr.header) {
+            let y = -frame.title_lift(offset);
+            let Some((_, big, _)) = self.titles.as_mut() else { return };
+            let (_, title_y, _, title_h) = big.bounds();
+            let oy = (title_y + y).round() as i32;
+            let cutoff = if reveal >= 1.0 { 0 } else { ((1.0 - reveal) * title_h as f32).floor() as i32 };
+            let sprite = big.get(0.0);
+            sprite.draw_clipped(out, xoff, y, t.pal.text, 1.0, (x0, oy + cutoff, x1, oy + title_h as i32 + 1));
+        }
+    }
+
     /// Draw the search bar on its way between the home page and the search
     /// page; see [`Morph`].
     fn compose_morph(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, now: u64, caret_on: bool) {
         // The search morph owns its title movement; do not replay a page-entry
         // title reveal when the morph lands on the home page.
         self.title_screen = Some(self.screen());
-        self.title_pending = false;
         self.title_reveal = None;
         self.title_in = None;
+        self.title_overlaid = false;
         let t = self.theme();
         let m = t.m;
         let mut morph = self.morph.take().expect("composing it");

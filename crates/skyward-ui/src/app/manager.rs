@@ -1220,7 +1220,6 @@ mod tests {
         let listed: Vec<FileRow> = (0..40).map(|k| entry(&format!("file-{k:02}"), FileKind::File)).collect();
         app.set_files("/sdcard".into(), Ok(listed), LISTED);
         app.title_screen = Some(Screen::Files);
-        app.title_pending = false;
         app.title_reveal = None;
         app.title_in = Some(1.0);
         let mut c = Canvas::new(W, H);

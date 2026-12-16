@@ -1237,11 +1237,9 @@ const HARD_BOUNCE_DP: f32 = 1667.0;
 const TITLE_FADE_DP: f32 = 20.0;
 /// Blur, in dp, of a title faded out completely.
 const TITLE_BLUR_DP: f32 = 25.0 / 3.0;
-/// How long a newly opened page's title takes to reveal, how far it rises and
-/// how much blur it starts with.
-const TITLE_ENTER_MS: u64 = 95;
-const TITLE_ENTER_BLUR_DP: f32 = 6.0;
-const TITLE_ENTER_RISE_DP: f32 = 10.0;
+/// How long a newly opened page's title takes to uncover from its bottom
+/// upward.
+const TITLE_ENTER_MS: u64 = 240;
 /// A search bar folding away: its icon and words fade out over the first
 /// this many dp of the fold, then the bar over as many more, gone however
 /// faint once its foot reaches its top. A page let go with the bar folded
@@ -1743,13 +1741,13 @@ pub struct App {
     tapped: Option<(Tap, u64)>,
     /// A potential tap, until it lifts without dragging or holding.
     dark_touch: Option<(Tap, u64)>,
-    /// The page whose title animation last ran, whether one is waiting for
-    /// its slide to finish, when the current reveal began, and its eased
-    /// progress while it runs.
+    /// The page whose title animation last ran, when the current reveal
+    /// began, and its eased progress while it runs.
     title_screen: Option<Screen>,
-    title_pending: bool,
     title_reveal: Option<u64>,
     title_in: Option<f32>,
+    /// A sliding page's title is drawn over its cached layer, not in it.
+    title_overlaid: bool,
     /// The panel at full brightness, or easing to the dim level it takes
     /// shortly before going off.
     bright: Fade,
@@ -1880,9 +1878,9 @@ impl App {
             display_on: true,
             active: None,
             title_screen: Some(start),
-            title_pending: false,
             title_reveal: None,
             title_in: None,
+            title_overlaid: false,
             woke_at: None,
             tapped: None,
             dark_touch: None,
