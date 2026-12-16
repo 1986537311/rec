@@ -109,6 +109,8 @@ jobs:
     name: Recovery for ${{ matrix.device }}
     needs: [tools, devices]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -161,13 +163,31 @@ jobs:
         env:
           NAME: ${{ steps.pack.outputs.name }}
         run: zip -9 "$NAME.zip" "$NAME.img"
-      # The artifact takes the zip's name.
+      # Tag builds hand the zip to the release job through an artifact;
+      # branch builds attach it to a per-commit prerelease, which is not
+      # counted against the Actions artifact storage quota.
       - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
         with:
           path: out/${{ steps.pack.outputs.name }}.zip
           archive: false
           if-no-files-found: error
           retention-days: 7
+      - name: Attach the zip to the build release
+        if: github.ref_type != 'tag'
+        working-directory: out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NAME: ${{ steps.pack.outputs.name }}
+        run: |
+          tag="build-${GITHUB_SHA::7}"
+          for i in 1 2 3 4 5; do
+            gh release view "$tag" >/dev/null 2>&1 && break
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Build ${GITHUB_SHA::7}" --prerelease --notes "CI build for ${GITHUB_SHA::7}" && break
+            sleep 3
+          done
+          gh release upload "$tag" "$NAME.zip" --clobber
 
   release:
     name: Publish the release
