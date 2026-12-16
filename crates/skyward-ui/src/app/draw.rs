@@ -427,6 +427,27 @@ impl App {
             self.button_chip = Some((t.dark, art, x, y));
         }
         let slide = self.slid(now);
+        if self.title_screen != Some(screen) {
+            self.title_screen = Some(screen);
+            self.title_pending = true;
+            self.title_reveal = None;
+            self.title_in = None;
+        }
+        if slide.is_none() && self.title_pending {
+            self.title_pending = false;
+            self.title_reveal = Some(now);
+        }
+        if let Some(at) = self.title_reveal {
+            let p = ((now.saturating_sub(at)) as f32 / TITLE_ENTER_MS as f32).clamp(0.0, 1.0);
+            let eased = 1.0 - (1.0 - p).powi(3);
+            if p >= 1.0 {
+                self.title_reveal = None;
+                self.title_in = None;
+            } else {
+                self.title_in = Some(eased);
+                self.dirty = true;
+            }
+        }
         if self.frame.as_ref().is_some_and(|fr| fr.hero.is_none()) {
             // What of the page is on screen, drawn if it has not been yet.
             // While it slides in, that is its columns come in, and a
@@ -553,6 +574,16 @@ impl App {
         }
     }
 
+    /// How far the current page's title has revealed itself, from 0 while
+    /// its slide is still running to 1 once settled.
+    fn title_reveal(&self) -> f32 {
+        if self.title_pending {
+            0.0
+        } else {
+            self.title_in.unwrap_or(1.0)
+        }
+    }
+
     /// Draw the page shown as `view` has it: all of it but the status bar,
     /// any message and the back cue, which lie over every page. Rows of its
     /// long list come into view are drawn with `fresh`; a page drawn again
@@ -615,11 +646,14 @@ impl App {
             }
             let range = m.dp(ABOUT_LOGO_DP) - widgets::bar_bottom(t);
             let v = (scroll / range).clamp(0.0, 1.0);
-            art.version.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
-            art.author.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
-            art.credit.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * v, t.hero.version, 1.0 - v);
+            let reveal = self.title_reveal();
+            let rise = (1.0 - reveal) * m.dp(TITLE_ENTER_RISE_DP);
+            let grow = 0.96 + 0.04 * reveal;
+            art.version.draw_scaled(out, 0.0, rise, (1.0 - 0.1 * v) * grow, t.hero.version, (1.0 - v) * reveal);
+            art.author.draw_scaled(out, 0.0, rise, (1.0 - 0.1 * v) * grow, t.hero.version, (1.0 - v) * reveal);
+            art.credit.draw_scaled(out, 0.0, rise, (1.0 - 0.1 * v) * grow, t.hero.version, (1.0 - v) * reveal);
             let l = ((scroll - range) / m.dp(ABOUT_LOGO_FADE_DP)).clamp(0.0, 1.0);
-            art.wordmark.draw_scaled(out, 0.0, 0.0, 1.0 - 0.1 * l, t.hero.version, 1.0 - l);
+            art.wordmark.draw_scaled(out, 0.0, rise, (1.0 - 0.1 * l) * grow, t.hero.version, (1.0 - l) * reveal);
         } else {
             // The page rows on screen above a long list's rows, those rows,
             // and the page colour past the ends; every pixel is written
@@ -692,8 +726,12 @@ impl App {
                 fold.draw(out, t, words, offset);
             }
             if frame.header {
-                let level = (1.0 - frame.title_lift(scroll) / m.dp(TITLE_FADE_DP)).clamp(0.0, 1.0);
-                draw_faded(out, big, 0.0, -frame.title_lift(offset), t.pal.text, level, (1.0 - level) * m.dp(TITLE_BLUR_DP));
+                let scroll_level = (1.0 - frame.title_lift(scroll) / m.dp(TITLE_FADE_DP)).clamp(0.0, 1.0);
+                let reveal = self.title_reveal();
+                let level = scroll_level * reveal;
+                let blur = (1.0 - scroll_level) * m.dp(TITLE_BLUR_DP) + (1.0 - reveal) * m.dp(TITLE_ENTER_BLUR_DP);
+                let y = -frame.title_lift(offset) + (1.0 - reveal) * m.dp(TITLE_ENTER_RISE_DP);
+                draw_faded(out, big, 0.0, y, t.pal.text, level, blur);
             }
         }
         // The search page's round button and the home page's search bar

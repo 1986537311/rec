@@ -134,68 +134,156 @@ fn kept(n: usize) -> Vec<u8> {
 }
 
 // Drawing primitives take geometry plus style as plain arguments.
-/// Blend one span of sixteen-pixel chunks of uniform alpha over opaque
-/// destination pixels with NEON, matching the scalar rounded 255ths mix.
+/// Lay a whole span with NEON classification: clear chunks pass, solid
+/// chunks copy, and uniform translucent chunks blend sixteen pixels at once.
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "neon")]
 #[allow(unsafe_op_in_unsafe_fn)]
-unsafe fn blend_span_neon(dst: &mut [u8], src: &[u8], a: u8) {
+unsafe fn overlay_span_neon(dst: &mut [u8], src: &[u8]) -> bool {
     use std::arch::aarch64::*;
-    let av = vdupq_n_u16(a as u16);
-    let inv = vdupq_n_u16(255 - a as u16);
-    let round = vdupq_n_u16(127);
-    let one = vdupq_n_u16(1);
-    let white = vdupq_n_u8(255);
-    let mix8 = |sv: uint8x8_t, dv: uint8x8_t| -> uint8x8_t {
-        let s16 = vmovl_u8(sv);
-        let d16 = vmovl_u8(dv);
-        let x = vaddq_u16(vaddq_u16(vmulq_u16(s16, av), vmulq_u16(d16, inv)), round);
-        let q = vaddq_u16(vaddq_u16(x, one), vshrq_n_u16::<8>(x));
-        vmovn_u16(vshrq_n_u16::<8>(q))
-    };
-    let chunks = dst.len() / 64;
-    for i in 0..chunks {
-        let sp = src.as_ptr().add(i * 64);
-        let dp = dst.as_mut_ptr().add(i * 64);
+    let mut any = false;
+    let n = dst.len() / 4;
+    let mut x = 0;
+    while x + 16 <= n {
+        let sp = src.as_ptr().add(x * 4);
+        let dp = dst.as_mut_ptr().add(x * 4);
         let s = vld4q_u8(sp);
-        let d = vld4q_u8(dp);
-        let r = vcombine_u8(mix8(vget_low_u8(s.0), vget_low_u8(d.0)), mix8(vget_high_u8(s.0), vget_high_u8(d.0)));
-        let g = vcombine_u8(mix8(vget_low_u8(s.1), vget_low_u8(d.1)), mix8(vget_high_u8(s.1), vget_high_u8(d.1)));
-        let b = vcombine_u8(mix8(vget_low_u8(s.2), vget_low_u8(d.2)), mix8(vget_high_u8(s.2), vget_high_u8(d.2)));
-        vst4q_u8(dp, uint8x16x4_t(r, g, b, white));
+        let amin = vminvq_u8(s.3);
+        let amax = vmaxvq_u8(s.3);
+        if amax == 0 {
+            x += 16;
+            continue;
+        }
+        any = true;
+        if amin == 255 {
+            vst4q_u8(dp, s);
+            x += 16;
+            continue;
+        }
+        if amin == amax {
+            let d = vld4q_u8(dp);
+            if vminvq_u8(d.3) == 255 {
+                let a = *sp.add(3);
+                let av = vdupq_n_u16(a as u16);
+                let inv = vdupq_n_u16(255 - a as u16);
+                let round = vdupq_n_u16(127);
+                let one = vdupq_n_u16(1);
+                let mix8 = |sv: uint8x8_t, dv: uint8x8_t| -> uint8x8_t {
+                    let s16 = vmovl_u8(sv);
+                    let d16 = vmovl_u8(dv);
+                    let v = vaddq_u16(vaddq_u16(vmulq_u16(s16, av), vmulq_u16(d16, inv)), round);
+                    let q = vaddq_u16(vaddq_u16(v, one), vshrq_n_u16::<8>(v));
+                    vmovn_u16(vshrq_n_u16::<8>(q))
+                };
+                let r = vcombine_u8(mix8(vget_low_u8(s.0), vget_low_u8(d.0)), mix8(vget_high_u8(s.0), vget_high_u8(d.0)));
+                let g = vcombine_u8(mix8(vget_low_u8(s.1), vget_low_u8(d.1)), mix8(vget_high_u8(s.1), vget_high_u8(d.1)));
+                let b = vcombine_u8(mix8(vget_low_u8(s.2), vget_low_u8(d.2)), mix8(vget_high_u8(s.2), vget_high_u8(d.2)));
+                vst4q_u8(dp, uint8x16x4_t(r, g, b, vdupq_n_u8(255)));
+                x += 16;
+                continue;
+            }
+        }
+        for j in 0..16 {
+            let at = (x + j) * 4;
+            let spx = &src[at..at + 4];
+            if spx[3] != 0 {
+                overlay_px(&mut dst[at..at + 4], spx);
+            }
+        }
+        x += 16;
     }
+    while x < n {
+        let at = x * 4;
+        let spx = &src[at..at + 4];
+        if spx[3] != 0 {
+            overlay_px(&mut dst[at..at + 4], spx);
+            any = true;
+        }
+        x += 1;
+    }
+    any
 }
 
-/// Darken one span of uniform-alpha chunks and lay it over opaque pixels
-/// with NEON, matching the scalar darken and rounded 255ths mix.
+/// Lay a span of darkened pixels with the same NEON chunk classification.
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "neon")]
 #[allow(unsafe_op_in_unsafe_fn)]
-unsafe fn dim_blend_span_neon(dst: &mut [u8], src: &[u8], keep: u32, a: u8) {
+unsafe fn dim_span_neon(dst: &mut [u8], src: &[u8], keep: u32) {
     use std::arch::aarch64::*;
     let kv = vdupq_n_u16(keep as u16);
-    let av = vdupq_n_u16(a as u16);
-    let inv = vdupq_n_u16(255 - a as u16);
-    let round = vdupq_n_u16(127);
-    let one = vdupq_n_u16(1);
     let white = vdupq_n_u8(255);
-    let mix8 = |sv: uint8x8_t, dv: uint8x8_t| -> uint8x8_t {
-        let s16 = vshrq_n_u16::<8>(vmulq_u16(vmovl_u8(sv), kv));
-        let d16 = vmovl_u8(dv);
-        let x = vaddq_u16(vaddq_u16(vmulq_u16(s16, av), vmulq_u16(d16, inv)), round);
-        let q = vaddq_u16(vaddq_u16(x, one), vshrq_n_u16::<8>(x));
-        vmovn_u16(vshrq_n_u16::<8>(q))
+    let dark8 = |v: uint8x16_t| -> uint8x16_t {
+        let lo = vshrq_n_u16::<8>(vmulq_u16(vmovl_u8(vget_low_u8(v)), kv));
+        let hi = vshrq_n_u16::<8>(vmulq_u16(vmovl_u8(vget_high_u8(v)), kv));
+        vcombine_u8(vmovn_u16(lo), vmovn_u16(hi))
     };
-    let chunks = dst.len() / 64;
-    for i in 0..chunks {
-        let sp = src.as_ptr().add(i * 64);
-        let dp = dst.as_mut_ptr().add(i * 64);
+    let n = dst.len() / 4;
+    let mut x = 0;
+    while x + 16 <= n {
+        let sp = src.as_ptr().add(x * 4);
+        let dp = dst.as_mut_ptr().add(x * 4);
         let s = vld4q_u8(sp);
-        let d = vld4q_u8(dp);
-        let r = vcombine_u8(mix8(vget_low_u8(s.0), vget_low_u8(d.0)), mix8(vget_high_u8(s.0), vget_high_u8(d.0)));
-        let g = vcombine_u8(mix8(vget_low_u8(s.1), vget_low_u8(d.1)), mix8(vget_high_u8(s.1), vget_high_u8(d.1)));
-        let b = vcombine_u8(mix8(vget_low_u8(s.2), vget_low_u8(d.2)), mix8(vget_high_u8(s.2), vget_high_u8(d.2)));
-        vst4q_u8(dp, uint8x16x4_t(r, g, b, white));
+        let amin = vminvq_u8(s.3);
+        let amax = vmaxvq_u8(s.3);
+        if amax == 0 {
+            x += 16;
+            continue;
+        }
+        if amin == 255 {
+            vst4q_u8(dp, uint8x16x4_t(dark8(s.0), dark8(s.1), dark8(s.2), white));
+            x += 16;
+            continue;
+        }
+        if amin == amax {
+            let d = vld4q_u8(dp);
+            if vminvq_u8(d.3) == 255 {
+                let a = *sp.add(3);
+                let av = vdupq_n_u16(a as u16);
+                let inv = vdupq_n_u16(255 - a as u16);
+                let round = vdupq_n_u16(127);
+                let one = vdupq_n_u16(1);
+                let sr = dark8(s.0);
+                let sg = dark8(s.1);
+                let sb = dark8(s.2);
+                let mix8 = |sv: uint8x8_t, dv: uint8x8_t| -> uint8x8_t {
+                    let s16 = vmovl_u8(sv);
+                    let d16 = vmovl_u8(dv);
+                    let v = vaddq_u16(vaddq_u16(vmulq_u16(s16, av), vmulq_u16(d16, inv)), round);
+                    let q = vaddq_u16(vaddq_u16(v, one), vshrq_n_u16::<8>(v));
+                    vmovn_u16(vshrq_n_u16::<8>(q))
+                };
+                let r = vcombine_u8(mix8(vget_low_u8(sr), vget_low_u8(d.0)), mix8(vget_high_u8(sr), vget_high_u8(d.0)));
+                let g = vcombine_u8(mix8(vget_low_u8(sg), vget_low_u8(d.1)), mix8(vget_high_u8(sg), vget_high_u8(d.1)));
+                let b = vcombine_u8(mix8(vget_low_u8(sb), vget_low_u8(d.2)), mix8(vget_high_u8(sb), vget_high_u8(d.2)));
+                vst4q_u8(dp, uint8x16x4_t(r, g, b, white));
+                x += 16;
+                continue;
+            }
+        }
+        for j in 0..16 {
+            let at = (x + j) * 4;
+            let px: [u8; 4] = src[at..at + 4].try_into().unwrap();
+            if px[3] == 255 {
+                dst[at..at + 4].copy_from_slice(&darken(px, keep));
+            } else if px[3] != 0 {
+                let dimmed = darken(px, keep);
+                let laid = [dimmed[0], dimmed[1], dimmed[2], px[3]];
+                overlay_px(&mut dst[at..at + 4], &laid);
+            }
+        }
+        x += 16;
+    }
+    while x < n {
+        let at = x * 4;
+        let px: [u8; 4] = src[at..at + 4].try_into().unwrap();
+        if px[3] == 255 {
+            dst[at..at + 4].copy_from_slice(&darken(px, keep));
+        } else if px[3] != 0 {
+            let dimmed = darken(px, keep);
+            let laid = [dimmed[0], dimmed[1], dimmed[2], px[3]];
+            overlay_px(&mut dst[at..at + 4], &laid);
+        }
+        x += 1;
     }
 }
 
@@ -225,152 +313,58 @@ fn overlay_px(d: &mut [u8], s: &[u8]) {
     }
 }
 
-/// Lay a row of pixels over the row behind it: clear sixteen-pixel runs
-/// pass without touching the destination, solid runs copy whole, uniform
-/// translucent runs mix without branches, and only mixed runs blend a
-/// pixel at a time. Returns whether any pixel landed.
+/// Lay a row of pixels over the row behind it.
+#[allow(unused_variables)]
 fn overlay_span(dst: &mut [u8], src: &[u8]) -> bool {
     debug_assert_eq!(dst.len(), src.len());
-    let n = dst.len() / 4;
-    let mut any = false;
-    let mut x = 0;
-    while x < n {
-        if x + 16 <= n {
-            let s = &src[x * 4..(x + 16) * 4];
-            let first = s[3];
-            let (mut clear, mut solid, mut same) = (0u8, 255u8, true);
-            for p in s.as_chunks::<4>().0 {
-                clear |= p[3];
-                solid &= p[3];
-                same &= p[3] == first;
-            }
-            if clear == 0 {
-                x += 16;
-                continue;
-            }
-            if solid == 255 {
-                dst[x * 4..(x + 16) * 4].copy_from_slice(s);
-                any = true;
-                x += 16;
-                continue;
-            }
-            if same {
-                let d = &mut dst[x * 4..(x + 16) * 4];
-                let opaque = d.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
-                if opaque {
-                    #[cfg(target_arch = "aarch64")]
-                    unsafe {
-                        blend_span_neon(d, s, first);
-                    }
-                    #[cfg(not(target_arch = "aarch64"))]
-                    {
-                        let a = first as u32;
-                        let inv = 255 - a;
-                        for (d, s) in d.as_chunks_mut::<4>().0.iter_mut().zip(s.as_chunks::<4>().0) {
-                            let sp = *s;
-                            let dp = *d;
-                            let mix = |sv: u8, dv: u8| {
-                                let v = sv as u32 * a + dv as u32 * inv + 127;
-                                ((v + 1 + (v >> 8)) >> 8) as u8
-                            };
-                            *d = [
-                                mix(sp[0], dp[0]),
-                                mix(sp[1], dp[1]),
-                                mix(sp[2], dp[2]),
-                                255,
-                            ];
-                        }
-                    }
-                    any = true;
-                    x += 16;
-                    continue;
-                }
-            }
-        }
-        let d = &mut dst[x * 4..x * 4 + 4];
-        let s = &src[x * 4..x * 4 + 4];
-        if s[3] != 0 {
-            overlay_px(d, s);
-            any = true;
-        }
-        x += 1;
+    #[cfg(target_arch = "aarch64")]
+    {
+        return unsafe { overlay_span_neon(dst, src) };
     }
-    any
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        let n = dst.len() / 4;
+        let mut any = false;
+        for x in 0..n {
+            let at = x * 4;
+            let px = &src[at..at + 4];
+            if px[3] != 0 {
+                overlay_px(&mut dst[at..at + 4], px);
+                any = true;
+            }
+        }
+        any
+    }
 }
 
-/// Lay a darkened row over the row behind it, with the same run fast paths.
+/// Lay a darkened row over the row behind it.
+#[allow(unused_variables)]
 fn dim_span(dst: &mut [u8], src: &[u8], keep: u32) {
     debug_assert_eq!(dst.len(), src.len());
-    let n = dst.len() / 4;
-    let mut x = 0;
-    while x < n {
-        if x + 16 <= n {
-            let s = &src[x * 4..(x + 16) * 4];
-            let first = s[3];
-            let (mut clear, mut solid, mut same) = (0u8, 255u8, true);
-            for p in s.as_chunks::<4>().0 {
-                clear |= p[3];
-                solid &= p[3];
-                same &= p[3] == first;
-            }
-            if clear == 0 {
-                x += 16;
-                continue;
-            }
-            if solid == 255 {
-                for (d, p) in dst[x * 4..(x + 16) * 4].as_chunks_mut::<4>().0.iter_mut().zip(s.as_chunks::<4>().0) {
-                    *d = darken(*p, keep);
-                }
-                x += 16;
-                continue;
-            }
-            if same {
-                let d = &mut dst[x * 4..(x + 16) * 4];
-                let opaque = d.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
-                if opaque {
-                    #[cfg(target_arch = "aarch64")]
-                    unsafe {
-                        dim_blend_span_neon(d, s, keep, first);
-                    }
-                    #[cfg(not(target_arch = "aarch64"))]
-                    {
-                        let a = first as u32;
-                        let inv = 255 - a;
-                        for (d, s) in d.as_chunks_mut::<4>().0.iter_mut().zip(s.as_chunks::<4>().0) {
-                            let sp = darken(*s, keep);
-                            let dp = *d;
-                            let mix = |sv: u8, dv: u8| {
-                                let v = sv as u32 * a + dv as u32 * inv + 127;
-                                ((v + 1 + (v >> 8)) >> 8) as u8
-                            };
-                            *d = [
-                                mix(sp[0], dp[0]),
-                                mix(sp[1], dp[1]),
-                                mix(sp[2], dp[2]),
-                                255,
-                            ];
-                        }
-                    }
-                    x += 16;
-                    continue;
-                }
+    #[cfg(target_arch = "aarch64")]
+    {
+        unsafe {
+            dim_span_neon(dst, src, keep);
+        }
+        return;
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        let n = dst.len() / 4;
+        for x in 0..n {
+            let at = x * 4;
+            let px: [u8; 4] = src[at..at + 4].try_into().unwrap();
+            if px[3] == 255 {
+                dst[at..at + 4].copy_from_slice(&darken(px, keep));
+            } else if px[3] != 0 {
+                let dimmed = darken(px, keep);
+                let laid = [dimmed[0], dimmed[1], dimmed[2], px[3]];
+                overlay_px(&mut dst[at..at + 4], &laid);
             }
         }
-        let d = &mut dst[x * 4..x * 4 + 4];
-        let p = &src[x * 4..x * 4 + 4];
-        if p[3] == 255 {
-            d.copy_from_slice(&darken(p.try_into().unwrap(), keep));
-        } else if p[3] != 0 {
-            let dimmed = darken(p.try_into().unwrap(), keep);
-            let laid = [dimmed[0], dimmed[1], dimmed[2], p[3]];
-            overlay_px(d, &laid);
-        }
-        x += 1;
     }
 }
 
-// Drawing primitives take geometry plus style as plain arguments.
-#[allow(clippy::too_many_arguments)]
 impl Canvas {
     pub fn new(w: u32, h: u32) -> Self {
         Self::filled(w, h, Rgba { r: 0, g: 0, b: 0, a: 0 })
