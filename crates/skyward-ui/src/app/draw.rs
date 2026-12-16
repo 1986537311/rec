@@ -1145,10 +1145,9 @@ impl App {
         let preview = self.screen() == Screen::WallpaperAppearance && self.state.appearance_edit.is_some();
         if preview
             && !self.wallpaper_force
-            && self.wallpaper_base.is_some()
             && self.preview_base_at.is_some_and(|at| at.elapsed().as_millis() < 16)
+            && let Some((_, base)) = self.wallpaper_base.as_ref()
         {
-            let base = &self.wallpaper_base.as_ref().unwrap().1;
             let rows = std::mem::take(&mut self.wallpaper_rows);
             for (a, b) in rows {
                 let (a, b) = (a.min(out.h), b.min(out.h));
