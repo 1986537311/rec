@@ -543,7 +543,7 @@ impl App {
                     }
                     p_slide += at_slide.elapsed().as_micros() as u64;
                     let (xoff, clip_x) = if back { (-shift as f32, (0, at)) } else { (at as f32, (at, w as i32)) };
-                    self.paint_title_overlay(out, &t, offset, xoff, clip_x);
+                    self.paint_title_overlay(out, &t, scroll, offset, xoff, clip_x);
                     self.layer = Some((view, page));
                 }
             }
@@ -630,7 +630,7 @@ impl App {
                     touched.push((0, out.h));
                 }
                 press_row(out);
-                touched.push((m.dp(120.0).floor() as u32, m.dp(410.0).ceil().min(out.h as f32) as u32));
+                touched.push((0, m.dp(410.0).ceil().min(out.h as f32) as u32));
             } else {
                 // The field fills the screen and fades as the page scrolls;
                 // the cards scroll over it. The version and the author's line
@@ -910,7 +910,7 @@ impl App {
 
     /// Draw the entering page's title over the slide, at its horizontal
     /// offset, clipped to the visible columns and uncovering upward.
-    fn paint_title_overlay(&mut self, out: &mut Canvas, t: &Theme, offset: f32, xoff: f32, clip_x: (i32, i32)) {
+    fn paint_title_overlay(&mut self, out: &mut Canvas, t: &Theme, scroll: f32, offset: f32, xoff: f32, clip_x: (i32, i32)) {
         let reveal = self.title_reveal();
         let (x0, x1) = (clip_x.0.max(0), clip_x.1.min(out.w as i32));
         if x0 >= x1 {
@@ -925,18 +925,26 @@ impl App {
             let bottom = (wy + wh as f32).max(vy + vh as f32).max(ay + ah as f32).max(cy + ch as f32);
             let clip_y0 = if reveal >= 1.0 { 0.0 } else { bottom - reveal * (bottom - top) }.floor() as i32;
             let clip = (x0, clip_y0, x1, out.h as i32);
-            art.version.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0, clip);
-            art.author.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0, clip);
-            art.credit.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0, clip);
-            art.wordmark.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0, clip);
+            let range = t.m.dp(ABOUT_LOGO_DP) - widgets::bar_bottom(t);
+            let v = (scroll / range).clamp(0.0, 1.0);
+            let l = ((scroll - range) / t.m.dp(ABOUT_LOGO_FADE_DP)).clamp(0.0, 1.0);
+            art.version.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0 - v, clip);
+            art.author.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0 - v, clip);
+            art.credit.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0 - v, clip);
+            art.wordmark.draw_clipped(out, xoff, 0.0, t.hero.version, 1.0 - l, clip);
         } else if let Some(frame) = self.frame.as_ref().filter(|fr| fr.header) {
             let y = -frame.title_lift(offset);
+            let scroll_level = (1.0 - frame.title_lift(scroll) / t.m.dp(TITLE_FADE_DP)).clamp(0.0, 1.0);
+            if scroll_level <= 0.0 {
+                return;
+            }
+            let blur = (1.0 - scroll_level) * t.m.dp(TITLE_BLUR_DP);
             let Some((_, big, _)) = self.titles.as_mut() else { return };
             let (_, title_y, _, title_h) = big.bounds();
             let oy = (title_y + y).round() as i32;
             let cutoff = if reveal >= 1.0 { 0 } else { ((1.0 - reveal) * title_h as f32).floor() as i32 };
-            let sprite = big.get(0.0);
-            sprite.draw_clipped(out, xoff, y, t.pal.text, 1.0, (x0, oy + cutoff, x1, oy + title_h as i32 + 1));
+            let sprite = big.get(if reveal >= 1.0 { blur } else { 0.0 });
+            sprite.draw_clipped(out, xoff, y, t.pal.text, scroll_level, (x0, oy + cutoff, x1, oy + title_h as i32 + 1));
         }
     }
 
