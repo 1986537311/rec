@@ -154,6 +154,9 @@ impl App {
             self.start_morph(false, now);
         }
         let left = self.screen();
+        if left == Screen::WallpaperAppearance {
+            self.state.appearance_edit = None;
+        }
         if !self.try_leave(left, true, now, &mut fx) {
             return fx;
         }

@@ -1993,11 +1993,21 @@ impl App {
         self.corners = radius;
     }
 
+    /// The wallpaper appearance in force: the draft only while the
+    /// appearance page itself is showing, the saved settings elsewhere.
+    pub fn appearance_preview(&self) -> &crate::appearance::Appearance {
+        if self.screen() == Screen::WallpaperAppearance {
+            self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft)
+        } else {
+            &self.state.appearance
+        }
+    }
+
     pub fn theme(&self) -> Theme {
         let w = self.pane_w();
         let mut theme = if self.state.dark { Theme::dark(w, self.h, self.px_per_dp) } else { Theme::light(w, self.h, self.px_per_dp) };
         if self.state.wallpaper.is_some() {
-            let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
+            let prefs = self.appearance_preview();
             let alpha = (u16::from(prefs.card_opacity.min(100)) * 255 / 100) as u8;
             theme.pal.card.a = alpha;
             // With a wallpaper the About page's cards take the page's card

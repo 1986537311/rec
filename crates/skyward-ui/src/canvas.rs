@@ -183,6 +183,23 @@ unsafe fn overlay_span_neon(dst: &mut [u8], src: &[u8]) -> bool {
                 continue;
             }
         }
+        let d = vld4q_u8(dp);
+        if vminvq_u8(d.3) == 255 {
+            let alo = vmovl_u8(vget_low_u8(s.3));
+            let ahi = vmovl_u8(vget_high_u8(s.3));
+            let mix8 = |sv: uint8x8_t, dv: uint8x8_t, av: uint16x8_t| -> uint8x8_t {
+                let inv = vsubq_u16(vdupq_n_u16(255), av);
+                let v = vaddq_u16(vaddq_u16(vmulq_u16(vmovl_u8(sv), av), vmulq_u16(vmovl_u8(dv), inv)), vdupq_n_u16(127));
+                let q = vaddq_u16(vaddq_u16(v, vdupq_n_u16(1)), vshrq_n_u16::<8>(v));
+                vmovn_u16(vshrq_n_u16::<8>(q))
+            };
+            let r = vcombine_u8(mix8(vget_low_u8(s.0), vget_low_u8(d.0), alo), mix8(vget_high_u8(s.0), vget_high_u8(d.0), ahi));
+            let g = vcombine_u8(mix8(vget_low_u8(s.1), vget_low_u8(d.1), alo), mix8(vget_high_u8(s.1), vget_high_u8(d.1), ahi));
+            let b = vcombine_u8(mix8(vget_low_u8(s.2), vget_low_u8(d.2), alo), mix8(vget_high_u8(s.2), vget_high_u8(d.2), ahi));
+            vst4q_u8(dp, uint8x16x4_t(r, g, b, vdupq_n_u8(255)));
+            x += 16;
+            continue;
+        }
         for j in 0..16 {
             let at = (x + j) * 4;
             let spx = &src[at..at + 4];
@@ -259,6 +276,26 @@ unsafe fn dim_span_neon(dst: &mut [u8], src: &[u8], keep: u32) {
                 x += 16;
                 continue;
             }
+        }
+        let d = vld4q_u8(dp);
+        if vminvq_u8(d.3) == 255 {
+            let sr = dark8(s.0);
+            let sg = dark8(s.1);
+            let sb = dark8(s.2);
+            let alo = vmovl_u8(vget_low_u8(s.3));
+            let ahi = vmovl_u8(vget_high_u8(s.3));
+            let mix8 = |sv: uint8x8_t, dv: uint8x8_t, av: uint16x8_t| -> uint8x8_t {
+                let inv = vsubq_u16(vdupq_n_u16(255), av);
+                let v = vaddq_u16(vaddq_u16(vmulq_u16(vmovl_u8(sv), av), vmulq_u16(vmovl_u8(dv), inv)), vdupq_n_u16(127));
+                let q = vaddq_u16(vaddq_u16(v, vdupq_n_u16(1)), vshrq_n_u16::<8>(v));
+                vmovn_u16(vshrq_n_u16::<8>(q))
+            };
+            let r = vcombine_u8(mix8(vget_low_u8(sr), vget_low_u8(d.0), alo), mix8(vget_high_u8(sr), vget_high_u8(d.0), ahi));
+            let g = vcombine_u8(mix8(vget_low_u8(sg), vget_low_u8(d.1), alo), mix8(vget_high_u8(sg), vget_high_u8(d.1), ahi));
+            let b = vcombine_u8(mix8(vget_low_u8(sb), vget_low_u8(d.2), alo), mix8(vget_high_u8(sb), vget_high_u8(d.2), ahi));
+            vst4q_u8(dp, uint8x16x4_t(r, g, b, white));
+            x += 16;
+            continue;
         }
         for j in 0..16 {
             let at = (x + j) * 4;

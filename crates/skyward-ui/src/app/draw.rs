@@ -1067,8 +1067,9 @@ impl App {
     /// The blur radius painted for the screen; while the appearance slider is
     /// being dragged it steps in twos so half as many full blurs are built.
     fn preview_blur(&self) -> u8 {
-        let blur = self.state.appearance_edit.as_ref().map_or(self.state.appearance.blur, |e| e.draft.blur);
-        if self.state.appearance_edit.is_some() {
+        let editing = self.screen() == Screen::WallpaperAppearance && self.state.appearance_edit.is_some();
+        let blur = self.appearance_preview().blur;
+        if editing {
             (blur.min(24).div_ceil(2) * 2).min(24)
         } else {
             blur
@@ -1090,7 +1091,7 @@ impl App {
         self.update_wallpaper_blur();
         self.wallpaper_cur.clear();
         let blur = self.preview_blur();
-        let overlay = self.state.appearance_edit.as_ref().map_or(self.state.appearance.overlay, |e| e.draft.overlay);
+        let overlay = self.appearance_preview().overlay;
         let bg = self.theme().pal.bg;
         let dark = self.state.dark;
         let key = {
