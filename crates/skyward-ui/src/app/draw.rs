@@ -877,6 +877,12 @@ impl App {
     /// Draw the search bar on its way between the home page and the search
     /// page; see [`Morph`].
     fn compose_morph(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, now: u64, caret_on: bool) {
+        // The search morph owns its title movement; do not replay a page-entry
+        // title reveal when the morph lands on the home page.
+        self.title_screen = Some(self.screen());
+        self.title_pending = false;
+        self.title_reveal = None;
+        self.title_in = None;
         let t = self.theme();
         let m = t.m;
         let mut morph = self.morph.take().expect("composing it");

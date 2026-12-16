@@ -1219,6 +1219,7 @@ mod tests {
         let mut app = in_sdcard(&f, &i);
         let listed: Vec<FileRow> = (0..40).map(|k| entry(&format!("file-{k:02}"), FileKind::File)).collect();
         app.set_files("/sdcard".into(), Ok(listed), LISTED);
+        app.title_screen = Some(Screen::Files);
         app.title_pending = false;
         app.title_reveal = None;
         app.title_in = Some(1.0);
