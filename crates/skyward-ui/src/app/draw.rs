@@ -1078,7 +1078,9 @@ impl App {
 
     fn update_wallpaper_blur(&mut self) {
         let blur = self.preview_blur();
-        let lowres = self.screen() == Screen::WallpaperAppearance && self.state.appearance_edit.is_some();
+        let lowres = self.screen() == Screen::WallpaperAppearance
+            && self.state.appearance_edit.is_some()
+            && self.preview_dragging();
         if self.wallpaper_lowres_blur != lowres {
             self.wallpaper_lowres_blur = lowres;
             self.state.wallpaper_blurred = None;
@@ -1142,7 +1144,9 @@ impl App {
             }
             return;
         }
-        let preview = self.screen() == Screen::WallpaperAppearance && self.state.appearance_edit.is_some();
+        let preview = self.screen() == Screen::WallpaperAppearance
+            && self.state.appearance_edit.is_some()
+            && self.preview_dragging();
         if preview
             && !self.wallpaper_force
             && self.preview_base_at.is_some_and(|at| at.elapsed().as_millis() < 16)

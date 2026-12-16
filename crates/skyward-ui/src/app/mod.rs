@@ -2019,6 +2019,11 @@ impl App {
         }
     }
 
+    /// Whether a wallpaper appearance slider is being dragged at this moment.
+    pub fn preview_dragging(&self) -> bool {
+        matches!(self.drag, Drag::Slider(Slider::WallpaperOverlay | Slider::WallpaperBlur | Slider::WallpaperCard, _))
+    }
+
     pub fn theme(&self) -> Theme {
         let w = self.pane_w();
         let mut theme = if self.state.dark { Theme::dark(w, self.h, self.px_per_dp) } else { Theme::light(w, self.h, self.px_per_dp) };
