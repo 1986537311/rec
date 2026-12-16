@@ -923,7 +923,11 @@ impl Canvas {
             let dst_row = &mut self.data[row..row + stride];
             if behind_count > 0 {
                 let src = &behind.data[row + shift as usize * 4..row + (shift as usize + behind_count) * 4];
-                dim_span(&mut dst_row[..behind_count * 4], src, keep);
+                if keep >= 256 {
+                    overlay_span(&mut dst_row[..behind_count * 4], src);
+                } else {
+                    dim_span(&mut dst_row[..behind_count * 4], src, keep);
+                }
             }
             if at >= w {
                 continue;

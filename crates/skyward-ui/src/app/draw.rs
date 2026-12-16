@@ -1168,14 +1168,28 @@ impl App {
             let sh = (out.h / 3).max(1);
             let mut small = Canvas::new(sw, sh);
             image.paint_page(&mut small, bg, overlay, sh);
-            let xmap: Vec<usize> = (0..out.w as usize).map(|x| x * sw as usize / out.w as usize * 4).collect();
             let mut base = Canvas::new(out.w, out.h);
-            for y in 0..out.h as usize {
-                let sy = (y * sh as usize / out.h as usize) * sw as usize * 4;
-                let src = &small.data[sy..sy + sw as usize * 4];
-                let dst = &mut base.data[y * stride..(y + 1) * stride];
-                for (x, &si) in xmap.iter().enumerate() {
-                    dst[x * 4..x * 4 + 4].copy_from_slice(&src[si..si + 4]);
+            if out.w as usize == sw as usize * 3 {
+                for y in 0..out.h as usize {
+                    let sy = (y * sh as usize / out.h as usize) * sw as usize * 4;
+                    let src = &small.data[sy..sy + sw as usize * 4];
+                    let dst = &mut base.data[y * stride..(y + 1) * stride];
+                    for (x, px) in src.as_chunks::<4>().0.iter().enumerate() {
+                        let px = [px[0], px[1], px[2], px[3]];
+                        dst[x * 12..x * 12 + 4].copy_from_slice(&px);
+                        dst[x * 12 + 4..x * 12 + 8].copy_from_slice(&px);
+                        dst[x * 12 + 8..x * 12 + 12].copy_from_slice(&px);
+                    }
+                }
+            } else {
+                let xmap: Vec<usize> = (0..out.w as usize).map(|x| x * sw as usize / out.w as usize * 4).collect();
+                for y in 0..out.h as usize {
+                    let sy = (y * sh as usize / out.h as usize) * sw as usize * 4;
+                    let src = &small.data[sy..sy + sw as usize * 4];
+                    let dst = &mut base.data[y * stride..(y + 1) * stride];
+                    for (x, &si) in xmap.iter().enumerate() {
+                        dst[x * 4..x * 4 + 4].copy_from_slice(&src[si..si + 4]);
+                    }
                 }
             }
             base
