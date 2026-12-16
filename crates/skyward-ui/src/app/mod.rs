@@ -2054,7 +2054,7 @@ impl App {
                 || self.cue.is_some()
                 || self.title.moving(now)
                 || self.bar.moving(now)
-                || self.title_reveal.is_some()
+                || self.title_reveal.is_some_and(|at| now.saturating_sub(at) < TITLE_ENTER_MS)
                 || self.morph.is_some()
                 || self.turn.is_some()
                 || self.row_press.is_some_and(|p| p.changing(now) || p.gone(now))

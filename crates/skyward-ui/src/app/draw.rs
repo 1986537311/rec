@@ -429,7 +429,8 @@ impl App {
         let slide = self.slid(now);
         if self.title_screen != Some(screen) {
             self.title_screen = Some(screen);
-            self.title_pending = true;
+            let titled = self.frame.as_ref().is_some_and(|fr| fr.header || fr.hero.is_some());
+            self.title_pending = titled;
             self.title_reveal = None;
             self.title_in = None;
         }

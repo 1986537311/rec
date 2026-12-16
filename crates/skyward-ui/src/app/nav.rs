@@ -600,8 +600,9 @@ mod tests {
         app.compose(&mut c, &f, &i, "12:00", 1050);
         let mid = shot(&c);
         app.compose(&mut c, &f, &i, "12:00", 3000);
+        app.compose(&mut c, &f, &i, "12:00", 3000 + TITLE_ENTER_MS);
         assert!(app.turn.is_none(), "come to rest, the page left is let go");
-        assert_ne!(app.deadline(3000), Some(0));
+        assert_ne!(app.deadline(3000 + TITLE_ENTER_MS), Some(0));
         let mount = shot(&c);
         for y in [H / 3, H / 2, H - 200] {
             check_slide(&first, &mount, &home, y, (W, 0, 256));
