@@ -1160,7 +1160,7 @@ impl App {
         }
         let original = self.state.wallpaper.as_ref().unwrap();
         let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == blur).map_or(original, |(_, image)| image);
-        let mut base = if preview {
+        let base = if preview {
             // Preview the wallpaper through a one-third-size base, then
             // spread its rows over the full screen. This keeps a slider drag
             // from blending every full-resolution pixel again.
