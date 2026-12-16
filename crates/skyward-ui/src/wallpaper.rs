@@ -56,8 +56,10 @@ impl Wallpaper {
     }
 
     /// Small bounded image for a gallery cache, preserving the original aspect.
-    pub fn thumbnail(&self, edge: u32) -> Self {
-        let edge = edge.clamp(1, 192);
+    /// A smaller copy of the picture fitting within `max_edge` pixels on its
+    /// longest side, for live blur previews and gallery thumbnails.
+    pub fn reduced(&self, max_edge: u32) -> Self {
+        let edge = edge.clamp(1, max_edge);
         let scale = (edge as f64 / self.width as f64).min(edge as f64 / self.height as f64).min(1.0);
         let width = (self.width as f64 * scale).round().max(1.0) as u32;
         let height = (self.height as f64 * scale).round().max(1.0) as u32;
@@ -71,6 +73,11 @@ impl Wallpaper {
             }
         }
         Self { width, height, pixels: pixels.into() }
+    }
+
+    /// Small bounded image for a gallery cache, preserving the original aspect.
+    pub fn thumbnail(&self, edge: u32) -> Self {
+        self.reduced(edge.min(192))
     }
     /// Draw within a row's square, respecting both held rows and columns.
     pub fn paint_thumbnail(&self, canvas: &mut Canvas, left: u32, top: u32, edge: u32) {

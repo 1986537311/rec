@@ -1795,6 +1795,9 @@ pub struct App {
     /// Force the next frame to copy the whole wallpaper base, as after
     /// the panel went dark or a transition filled the screen.
     wallpaper_force: bool,
+    /// Whether the cached blurred wallpaper is currently a low-resolution
+    /// preview while the appearance page is being edited.
+    wallpaper_lowres_blur: bool,
     /// Microseconds accumulated by compose stages since the runtime last
     /// took them: wallpaper, render/rows, page paint, slide, morph, other.
     compose_prof: [u64; 6],
@@ -1903,6 +1906,7 @@ impl App {
             wallpaper_rows: Vec::new(),
             wallpaper_cur: Vec::new(),
             wallpaper_force: true,
+            wallpaper_lowres_blur: false,
             compose_prof: [0; 6],
             turn: None,
             layer: None,
