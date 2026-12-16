@@ -201,6 +201,12 @@ impl Blurs {
         Blurs { sharp, blurred: Vec::new() }
     }
 
+    /// Where the sharp sprite sits and how large its box is: the bounds any
+    /// of its blurs can touch.
+    pub fn bounds(&self) -> (f32, f32, u32, u32) {
+        (self.sharp.x, self.sharp.y, self.sharp.w, self.sharp.h)
+    }
+
     /// The sprite blurred by about `radius` pixels, to the nearest box
     /// size.
     pub fn get(&mut self, radius: f32) -> &Sprite {

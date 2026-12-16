@@ -740,6 +740,16 @@ impl App {
                 let blur = (1.0 - scroll_level) * m.dp(TITLE_BLUR_DP) + (1.0 - reveal) * m.dp(TITLE_ENTER_BLUR_DP);
                 let y = -frame.title_lift(offset) + (1.0 - reveal) * m.dp(TITLE_ENTER_RISE_DP);
                 draw_faded(out, big, 0.0, y, t.pal.text, level, blur);
+                // The large title moves with overscroll and its blur reaches
+                // past its own box; every row it can touch is restored from
+                // the wallpaper next frame.
+                let (_, title_y, _, title_h) = big.bounds();
+                let pad = blur + m.dp(12.0);
+                let top = (title_y + y - pad).max(0.0).floor() as u32;
+                let bottom = (title_y + title_h as f32 + y + pad).min(out.h as f32).ceil() as u32;
+                if top < bottom {
+                    touched.push((top, bottom));
+                }
             }
         }
         // The search page's round button and the home page's search bar
