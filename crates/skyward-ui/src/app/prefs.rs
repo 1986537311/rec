@@ -486,6 +486,18 @@ impl App {
                     _ => unreachable!(),
                 }
             }
+            if matches!(which, Slider::WallpaperOverlay | Slider::WallpaperBlur) {
+                // These change only the wallpaper behind the page: move
+                // the knob without laying the page out again.
+                if let Some(fr) = self.frame.as_mut() {
+                    let clear = if self.state.wallpaper.is_some() { t.pal.bg.with_alpha(0) } else { t.pal.bg };
+                    fr.canvas.fill_rect(track.x, track.y, track.w, track.h, clear);
+                    widgets::slider(&mut fr.canvas, t, track.x, track.y, track.w, level);
+                }
+                self.layer = None;
+                self.dirty = true;
+                return;
+            }
             self.refresh();
             return;
         }

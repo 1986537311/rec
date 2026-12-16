@@ -459,6 +459,7 @@ impl App {
                 // Let go, the strength slider taps the motor as strongly as
                 // it was left at.
                 Drag::Slider(Slider::Vibration, _) if self.state.vibrate => fx.push(Effect::Haptic),
+                Drag::Slider(Slider::WallpaperOverlay | Slider::WallpaperBlur, _) => self.refresh(),
                 _ => {}
             },
         }
