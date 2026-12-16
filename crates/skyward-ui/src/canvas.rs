@@ -319,7 +319,7 @@ fn overlay_span(dst: &mut [u8], src: &[u8]) -> bool {
     debug_assert_eq!(dst.len(), src.len());
     #[cfg(target_arch = "aarch64")]
     {
-        return unsafe { overlay_span_neon(dst, src) };
+        unsafe { overlay_span_neon(dst, src) }
     }
     #[cfg(not(target_arch = "aarch64"))]
     {
@@ -346,7 +346,6 @@ fn dim_span(dst: &mut [u8], src: &[u8], keep: u32) {
         unsafe {
             dim_span_neon(dst, src, keep);
         }
-        return;
     }
     #[cfg(not(target_arch = "aarch64"))]
     {
