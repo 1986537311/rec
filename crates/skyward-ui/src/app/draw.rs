@@ -1001,7 +1001,7 @@ impl App {
     fn preview_blur(&self) -> u8 {
         let blur = self.state.appearance_edit.as_ref().map_or(self.state.appearance.blur, |e| e.draft.blur);
         if self.state.appearance_edit.is_some() {
-            ((blur.min(24) + 1) / 2 * 2).min(24)
+            (blur.min(24).div_ceil(2) * 2).min(24)
         } else {
             blur
         }
