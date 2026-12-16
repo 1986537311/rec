@@ -486,9 +486,9 @@ impl App {
                     _ => unreachable!(),
                 }
             }
-            if matches!(which, Slider::WallpaperOverlay | Slider::WallpaperBlur) {
-                // These change only the wallpaper behind the page: move
-                // the knob without laying the page out again.
+            if matches!(which, Slider::WallpaperOverlay | Slider::WallpaperBlur | Slider::WallpaperCard) {
+                // Move the knob without laying the page out again; card
+                // opacity needs cards redrawn, paced to every other frame.
                 if let Some(fr) = self.frame.as_mut() {
                     let clear = if self.state.wallpaper.is_some() { t.pal.bg.with_alpha(0) } else { t.pal.bg };
                     fr.canvas.fill_rect(track.x, track.y, track.w, track.h, clear);
@@ -496,6 +496,12 @@ impl App {
                 }
                 self.layer = None;
                 self.dirty = true;
+                if which == Slider::WallpaperCard
+                    && self.preview_slider_at.is_none_or(|at| at.elapsed().as_millis() >= 16)
+                {
+                    self.preview_slider_at = Some(std::time::Instant::now());
+                    self.refresh();
+                }
                 return;
             }
             self.refresh();

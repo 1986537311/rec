@@ -1085,14 +1085,27 @@ impl App {
         }
         if let Some(image) = &self.state.wallpaper {
             if self.state.wallpaper_blurred.as_ref().is_none_or(|(held, _)| *held != blur) {
-                let preview;
-                let source = if lowres {
-                    preview = image.reduced(420);
-                    &preview
+                if lowres {
+                    let fp = image.fingerprint();
+                    if self.preview_small.as_ref().is_none_or(|(held, _)| *held != fp) {
+                        self.preview_small = Some((fp, image.reduced(420)));
+                        self.preview_blur_cache.clear();
+                    }
+                    if let Some((_, cached)) = self.preview_blur_cache.iter().find(|(radius, _)| *radius == blur) {
+                        self.state.wallpaper_blurred = Some((blur, cached.clone()));
+                    } else {
+                        let blurred = self.preview_small.as_ref().unwrap().1.blurred(blur);
+                        if self.preview_blur_cache.len() >= 8 {
+                            self.preview_blur_cache.remove(0);
+                        }
+                        self.preview_blur_cache.push((blur, blurred.clone()));
+                        self.state.wallpaper_blurred = Some((blur, blurred));
+                    }
                 } else {
-                    image
-                };
-                self.state.wallpaper_blurred = Some((blur, source.blurred(blur)));
+                    self.preview_small = None;
+                    self.preview_blur_cache.clear();
+                    self.state.wallpaper_blurred = Some((blur, image.blurred(blur)));
+                }
             }
         } else {
             self.state.wallpaper_blurred = None;
@@ -1129,6 +1142,23 @@ impl App {
             }
             return;
         }
+        let preview = self.screen() == Screen::WallpaperAppearance && self.state.appearance_edit.is_some();
+        if preview
+            && !self.wallpaper_force
+            && self.wallpaper_base.is_some()
+            && self.preview_base_at.is_some_and(|at| at.elapsed().as_millis() < 16)
+        {
+            let base = &self.wallpaper_base.as_ref().unwrap().1;
+            let rows = std::mem::take(&mut self.wallpaper_rows);
+            for (a, b) in rows {
+                let (a, b) = (a.min(out.h), b.min(out.h));
+                if a < b {
+                    let (from, to) = (a as usize * stride, b as usize * stride);
+                    out.data[from..to].copy_from_slice(&base.data[from..to]);
+                }
+            }
+            return;
+        }
         let original = self.state.wallpaper.as_ref().unwrap();
         let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == blur).map_or(original, |(_, image)| image);
         let mut base = Canvas::new(out.w, out.h);
@@ -1137,6 +1167,9 @@ impl App {
         self.wallpaper_base = Some((key, base));
         self.wallpaper_rows.clear();
         self.wallpaper_force = false;
+        if preview {
+            self.preview_base_at = Some(std::time::Instant::now());
+        }
     }
 
     /// Note that the current frame drew page content over screen rows

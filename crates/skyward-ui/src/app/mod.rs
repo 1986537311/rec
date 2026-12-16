@@ -1798,6 +1798,14 @@ pub struct App {
     /// Whether the cached blurred wallpaper is currently a low-resolution
     /// preview while the appearance page is being edited.
     wallpaper_lowres_blur: bool,
+    /// Last time a preview base or card-opacity page was rebuilt while the
+    /// appearance sliders are dragged, to pace those heavier redraws.
+    preview_base_at: Option<std::time::Instant>,
+    preview_slider_at: Option<std::time::Instant>,
+    /// Small source and blurred results cached by blur radius for live
+    /// wallpaper previews.
+    preview_small: Option<(usize, crate::wallpaper::Wallpaper)>,
+    preview_blur_cache: Vec<(u8, crate::wallpaper::Wallpaper)>,
     /// Microseconds accumulated by compose stages since the runtime last
     /// took them: wallpaper, render/rows, page paint, slide, morph, other.
     compose_prof: [u64; 6],
@@ -1907,6 +1915,10 @@ impl App {
             wallpaper_cur: Vec::new(),
             wallpaper_force: true,
             wallpaper_lowres_blur: false,
+            preview_base_at: None,
+            preview_slider_at: None,
+            preview_small: None,
+            preview_blur_cache: Vec::new(),
             compose_prof: [0; 6],
             turn: None,
             layer: None,
