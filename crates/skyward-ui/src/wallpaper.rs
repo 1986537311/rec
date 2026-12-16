@@ -55,11 +55,10 @@ impl Wallpaper {
         Self::decode(DEFAULT_IMAGE, screen).context("decode the default wallpaper")
     }
 
-    /// Small bounded image for a gallery cache, preserving the original aspect.
     /// A smaller copy of the picture fitting within `max_edge` pixels on its
     /// longest side, for live blur previews and gallery thumbnails.
     pub fn reduced(&self, max_edge: u32) -> Self {
-        let edge = edge.clamp(1, max_edge);
+        let edge = max_edge.clamp(1, 512);
         let scale = (edge as f64 / self.width as f64).min(edge as f64 / self.height as f64).min(1.0);
         let width = (self.width as f64 * scale).round().max(1.0) as u32;
         let height = (self.height as f64 * scale).round().max(1.0) as u32;
