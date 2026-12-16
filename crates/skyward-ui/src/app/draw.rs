@@ -1078,9 +1078,9 @@ impl App {
 
     fn update_wallpaper_blur(&mut self) {
         let blur = self.preview_blur();
-        let lowres = self.screen() == Screen::WallpaperAppearance
-            && self.state.appearance_edit.is_some()
-            && self.preview_dragging();
+        let editing = self.screen() == Screen::WallpaperAppearance
+            && self.state.appearance_edit.is_some();
+        let lowres = editing && self.preview_dragging();
         if self.wallpaper_lowres_blur != lowres {
             self.wallpaper_lowres_blur = lowres;
             self.state.wallpaper_blurred = None;
@@ -1101,6 +1101,22 @@ impl App {
                             self.preview_blur_cache.remove(0);
                         }
                         self.preview_blur_cache.push((blur, blurred.clone()));
+                        self.state.wallpaper_blurred = Some((blur, blurred));
+                    }
+                } else if editing {
+                    let fp = image.fingerprint();
+                    if self.preview_full_fp != Some(fp) {
+                        self.preview_full_fp = Some(fp);
+                        self.preview_full_blur.clear();
+                    }
+                    if let Some((_, cached)) = self.preview_full_blur.iter().find(|(radius, _)| *radius == blur) {
+                        self.state.wallpaper_blurred = Some((blur, cached.clone()));
+                    } else {
+                        let blurred = image.blurred(blur);
+                        if self.preview_full_blur.len() >= 3 {
+                            self.preview_full_blur.remove(0);
+                        }
+                        self.preview_full_blur.push((blur, blurred.clone()));
                         self.state.wallpaper_blurred = Some((blur, blurred));
                     }
                 } else {
@@ -1144,10 +1160,10 @@ impl App {
             }
             return;
         }
-        let preview = self.screen() == Screen::WallpaperAppearance
-            && self.state.appearance_edit.is_some()
-            && self.preview_dragging();
-        if preview
+        let editing = self.screen() == Screen::WallpaperAppearance
+            && self.state.appearance_edit.is_some();
+        let preview = editing && self.preview_dragging();
+        if editing
             && !self.wallpaper_force
             && self.preview_base_at.is_some_and(|at| at.elapsed().as_millis() < 16)
             && let Some((_, base)) = self.wallpaper_base.as_ref()
@@ -1206,7 +1222,7 @@ impl App {
         self.wallpaper_base = Some((key, base));
         self.wallpaper_rows.clear();
         self.wallpaper_force = false;
-        if preview {
+        if editing {
             self.preview_base_at = Some(std::time::Instant::now());
         }
     }

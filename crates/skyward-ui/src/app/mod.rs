@@ -1806,6 +1806,11 @@ pub struct App {
     /// wallpaper previews.
     preview_small: Option<(usize, crate::wallpaper::Wallpaper)>,
     preview_blur_cache: Vec<(u8, crate::wallpaper::Wallpaper)>,
+    /// Full-resolution blurred results kept by radius while the appearance
+    /// page is open, so coming back from a drag or revising values does not
+    /// re-blur the whole picture.
+    preview_full_blur: Vec<(u8, crate::wallpaper::Wallpaper)>,
+    preview_full_fp: Option<usize>,
     /// Microseconds accumulated by compose stages since the runtime last
     /// took them: wallpaper, render/rows, page paint, slide, morph, other.
     compose_prof: [u64; 6],
@@ -1919,6 +1924,8 @@ impl App {
             preview_slider_at: None,
             preview_small: None,
             preview_blur_cache: Vec::new(),
+            preview_full_blur: Vec::new(),
+            preview_full_fp: None,
             compose_prof: [0; 6],
             turn: None,
             layer: None,
