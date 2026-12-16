@@ -11,7 +11,7 @@
 | 上游 | https://github.com/asoluya/rec （remote 名 `upstream`） |
 | 许可证 | AGPL-3.0-or-later（沿用上游 LICENSE，公开仓库符合许可证方向） |
 | 语言/构建 | Rust workspace，edition 2024，workspace version `0.6.1` |
-| 当前主线 | `main`，最终交付提交 `6b1a755`（"perf(ui): skip per-pixel corner cover on interior slide rows"） |
+| 当前主线 | `main`，最终功能提交 `6b1a755`（"perf(ui): skip per-pixel corner cover on interior slide rows"）；仓库整理提交后由 HEAD 触发最终 CI |
 | 上游基线 | `090132c`（"Fix clippy warnings in ui.rs after v0.6.1 wipe sync"），当前 local `upstream/main` 与 merge-base 相同，本仓库领先 107 个提交、落后 0 个 |
 | 最终构建 | Release tag `build-6b1a755`（prerelease，7 个机型 zip），CI run `49866393156` 全绿 |
 | 最终产物本地副本 | `D:\DeepSeek-Work\out\6b1a755\`，K90 Pro Max 包 `skyward-6b1a755-REDMI K90 Pro Max-myron-OS4.0.8.0.XPMCNXM.zip` |
@@ -35,7 +35,7 @@
 - `crates/skyward/src/`：设备运行时：`ui.rs`（KMS 合成循环、帧统计写入 kmsg、双击唤醒日志）、`touch.rs`（小米 touch ioctl 原生双击）、`input.rs`（`Event::Wake`、`KEY_WAKEUP`）。
 - `crates/skyward-net/src/github.rs`：更新检查与新产物名匹配（`skyward-<version>-<Model>-<codename>-<stock>.zip`）。
 - `.github/workflows/build.yml`：CI。顶部 `DEVICES: myron nezha pudding pandora popsicle byron songyuan`（7 台已构建机型）。
-- 根目录 `HANDOVER.md` 是旧交接稿（内容可能过时），以本文件为准。
+- 旧 `HANDOVER.md` 已过时并移除（可在 git 历史查看），以本文件为准。
 
 ## 3. 本地环境与限制（重要）
 
@@ -45,7 +45,7 @@
 - 代理：`http://127.0.0.1:7897`。推送示例：
   `git -c http.proxy=http://127.0.0.1:7897 push origin main`
 - 不要在本文件或仓库里写入任何 token / 密码。GitHub 凭据通过 `git credential fill`（输入 `protocol=https\nhost=github.com\n\n`）临时读取即可；访问下载直链时不要把 Authorization 头转发给 Azure 签名 URL。
-- 本地已存在未跟踪的旧 `HANDOVER.md` 和杂项目录，不要顺手提交无关文件。
+- 工作区保持干净；本地杂项/临时目录不要提交。
 
 ## 4. CI、产物与下载
 
