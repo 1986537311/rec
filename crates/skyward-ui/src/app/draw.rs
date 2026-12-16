@@ -603,6 +603,7 @@ impl App {
                 out.fill_round_rect(r.x, r.y, r.w, r.h, radius, tint);
             }
         };
+        let heading_reveal = self.title_reveal();
         let frame = self.frame.as_ref().expect("a page is drawn from its frame");
         let (_, big, small) = self.titles.as_mut().expect("a page's titles are drawn with it");
         // The row a finger holds darkens as part of the page, under what is
@@ -646,7 +647,7 @@ impl App {
             }
             let range = m.dp(ABOUT_LOGO_DP) - widgets::bar_bottom(t);
             let v = (scroll / range).clamp(0.0, 1.0);
-            let reveal = self.title_reveal();
+            let reveal = heading_reveal;
             let rise = (1.0 - reveal) * m.dp(TITLE_ENTER_RISE_DP);
             let grow = 0.96 + 0.04 * reveal;
             art.version.draw_scaled(out, 0.0, rise, (1.0 - 0.1 * v) * grow, t.hero.version, (1.0 - v) * reveal);
@@ -727,7 +728,7 @@ impl App {
             }
             if frame.header {
                 let scroll_level = (1.0 - frame.title_lift(scroll) / m.dp(TITLE_FADE_DP)).clamp(0.0, 1.0);
-                let reveal = self.title_reveal();
+                let reveal = heading_reveal;
                 let level = scroll_level * reveal;
                 let blur = (1.0 - scroll_level) * m.dp(TITLE_BLUR_DP) + (1.0 - reveal) * m.dp(TITLE_ENTER_BLUR_DP);
                 let y = -frame.title_lift(offset) + (1.0 - reveal) * m.dp(TITLE_ENTER_RISE_DP);
