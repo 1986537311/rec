@@ -338,6 +338,12 @@ impl App {
                     return;
                 }
                 self.morph = None;
+                // The morph lands on the page it morphs to; its title has
+                // already been drawn by the morph, so no entry reveal runs.
+                self.title_screen = Some(self.screen());
+                self.title_pending = false;
+                self.title_reveal = None;
+                self.title_in = None;
             }
         }
         self.compose_detail(out, f, info, now);
