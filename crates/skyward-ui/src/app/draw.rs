@@ -996,8 +996,19 @@ impl App {
     /// Paint the chosen wallpaper once for this frame over the whole
     /// screen. It fills the screen only: pages draw over it while scrolling
     /// or sliding, leaving the picture still.
-    fn update_wallpaper_blur(&mut self) {
+    /// The blur radius painted for the screen; while the appearance slider is
+    /// being dragged it steps in twos so half as many full blurs are built.
+    fn preview_blur(&self) -> u8 {
         let blur = self.state.appearance_edit.as_ref().map_or(self.state.appearance.blur, |e| e.draft.blur);
+        if self.state.appearance_edit.is_some() {
+            ((blur.min(24) + 1) / 2 * 2).min(24)
+        } else {
+            blur
+        }
+    }
+
+    fn update_wallpaper_blur(&mut self) {
+        let blur = self.preview_blur();
         if let Some(image) = &self.state.wallpaper {
             if self.state.wallpaper_blurred.as_ref().is_none_or(|(held, _)| *held != blur) {
                 self.state.wallpaper_blurred = Some((blur, image.blurred(blur)));
@@ -1010,10 +1021,8 @@ impl App {
     fn paint_fixed_wallpaper(&mut self, out: &mut Canvas) {
         self.update_wallpaper_blur();
         self.wallpaper_cur.clear();
-        let (overlay, blur) = {
-            let prefs = self.state.appearance_edit.as_ref().map_or(&self.state.appearance, |e| &e.draft);
-            (prefs.overlay, prefs.blur)
-        };
+        let blur = self.preview_blur();
+        let overlay = self.state.appearance_edit.as_ref().map_or(self.state.appearance.overlay, |e| e.draft.overlay);
         let bg = self.theme().pal.bg;
         let dark = self.state.dark;
         let key = {

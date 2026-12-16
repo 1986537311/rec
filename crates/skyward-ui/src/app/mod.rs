@@ -1239,7 +1239,7 @@ const TITLE_FADE_DP: f32 = 20.0;
 const TITLE_BLUR_DP: f32 = 25.0 / 3.0;
 /// How long a newly opened page's title takes to reveal, how far it rises and
 /// how much blur it starts with.
-const TITLE_ENTER_MS: u64 = 190;
+const TITLE_ENTER_MS: u64 = 95;
 const TITLE_ENTER_BLUR_DP: f32 = 6.0;
 const TITLE_ENTER_RISE_DP: f32 = 10.0;
 /// A search bar folding away: its icon and words fade out over the first
