@@ -1160,8 +1160,30 @@ impl App {
         }
         let original = self.state.wallpaper.as_ref().unwrap();
         let image = self.state.wallpaper_blurred.as_ref().filter(|(radius, _)| *radius == blur).map_or(original, |(_, image)| image);
-        let mut base = Canvas::new(out.w, out.h);
-        image.paint_page(&mut base, bg, overlay, out.h);
+        let mut base = if preview {
+            // Preview the wallpaper through a one-third-size base, then
+            // spread its rows over the full screen. This keeps a slider drag
+            // from blending every full-resolution pixel again.
+            let sw = (out.w / 3).max(1);
+            let sh = (out.h / 3).max(1);
+            let mut small = Canvas::new(sw, sh);
+            image.paint_page(&mut small, bg, overlay, sh);
+            let xmap: Vec<usize> = (0..out.w as usize).map(|x| x * sw as usize / out.w as usize * 4).collect();
+            let mut base = Canvas::new(out.w, out.h);
+            for y in 0..out.h as usize {
+                let sy = (y * sh as usize / out.h as usize) * sw as usize * 4;
+                let src = &small.data[sy..sy + sw as usize * 4];
+                let dst = &mut base.data[y * stride..(y + 1) * stride];
+                for (x, &si) in xmap.iter().enumerate() {
+                    dst[x * 4..x * 4 + 4].copy_from_slice(&src[si..si + 4]);
+                }
+            }
+            base
+        } else {
+            let mut base = Canvas::new(out.w, out.h);
+            image.paint_page(&mut base, bg, overlay, out.h);
+            base
+        };
         out.data.copy_from_slice(&base.data);
         self.wallpaper_base = Some((key, base));
         self.wallpaper_rows.clear();
